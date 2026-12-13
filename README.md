@@ -38,6 +38,9 @@ Entered in the make.fun bounty
 Keys: `1`-`7` play a card, `Enter` serve, `E` end turn, arrows switch guest,
 `D` deck, `H` help, `M` mute. Runs auto-save; one night takes about 20 minutes.
 
+Every dotted word in the HUD (FEED, FIRE, WOK HEI, PATIENCE, intents...)
+explains itself on hover or tap, and `H` opens the full glossary.
+
 ## Content
 
 - 82 cards (44 ingredients, 21 techniques, 17 signature dishes;
@@ -48,6 +51,10 @@ Keys: `1`-`7` play a card, `Enter` serve, `E` end turn, arrows switch guest,
 - 24 relics that bend rules, 12 night events, 16 recipes, card upgrades and removal
 - Animated serve: flying plate, wok-toss ingredient arcs, confetti, chain-pitch
   chimes, plate clink and a plucked pentatonic market loop, all procedural
+- Tiered juice: card plays are quiet and shake-free, serves land small, recipes
+  and full guests hit-stop and confetti, walkouts and boss phases go huge;
+  the HUD never shakes. Comfort settings (shake / flash / motion / volume)
+  persist and honour prefers-reduced-motion
 - Balance checked headlessly: greedy / noisy / archetype bots play full runs
   in `tools/sim.mjs` (greedy win rate about 60% over 600 seeded runs)
 
@@ -55,8 +62,9 @@ Keys: `1`-`7` play a card, `Enter` serve, `E` end turn, arrows switch guest,
 
 Static files under `game/`, no build step, no network requests: procedural
 Canvas night-market scene (neon signs, lanterns, wet-street reflections, a
-tossing chef, flame and steam particles), DOM cards with procedural SVG
-ingredient art, and a WebAudio synth for sizzle, bells, the till and a plucked
+chef working behind her stall counter, flame and steam particles), DOM cards
+with procedural SVG food illustrations - one unique plate-framed picture per
+card, 82 in all - and a WebAudio synth for sizzle, bells, the till and a plucked
 pentatonic market loop. Pure game logic lives in `game/src/engine.js` so the
 simulation and unit tests run it headlessly in Node.
 
