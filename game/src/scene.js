@@ -29,9 +29,10 @@ export class Scene {
       c.translate(Math.sin(this.t * 61) * s, Math.cos(this.t * 53) * s * 0.7);
       this.shake = Math.max(0, this.shake - dt * 1.6);
     }
-    this.sky(c, W, H); this.street(c, W, H); this.signs(c); this.arch(c); this.lanterns(c);
+    this.sky(c, W, H); this.street(c, W, H); this.signs(c); if (this.mode === 'title') this.arch(c); this.lanterns(c);
     this.crowdLayer(c, dt);
     if (this.mode === 'battle' || this.mode === 'title') { this.stall(c); this.cook(c); this.wok(c, dt); }
+    if (this.mode === 'battle') this.serveArc(c);
     this.updateParticles(c, dt);
     const vg = c.createRadialGradient(640, 340, 380, 640, 360, 860);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(4,6,18,0.55)');
@@ -71,20 +72,19 @@ export class Scene {
     for (let i = 0; i < 7; i++) { c.beginPath(); c.moveTo(0, 492 + i * 34); c.lineTo(W, 486 + i * 36); c.stroke(); }
   }
   signs(c) {
-    const signs = [
-      ['NEON WOK', 168, 104, '#ff4d6d', 38], ['NOODLES', 905, 128, '#2ec4b6', 28],
-      ['TEA', 1196, 226, '#ffb84d', 28], ['BBQ', 66, 250, '#2ec4b6', 26],
-      ['OPEN LATE', 1052, 300, '#ff8fab', 21], ['DUMPLING', 92, 340, '#ffb84d', 21],
-      ['MALA', 1150, 392, '#ff4d6d', 26]];
+    // Background signage stays dim and at the edges so UI subjects own the frame.
+    const all = [
+      ['TEA', 1210, 240, '#ffb84d', 24], ['MALA', 1164, 404, '#ff4d6d', 24],
+      ['BBQ', 58, 262, '#2ec4b6', 22], ['DUMPLING', 84, 352, '#ffb84d', 19]];
+    const signs = this.mode === 'battle' ? all.slice(0, 2) : all;
     c.textAlign = 'center';
     for (const [txt, x, y, col, size] of signs) {
-      const flick = (txt === 'TEA' && Math.sin(this.t * 13) > 0.93) ? 0.25 : 1;
-      c.save(); c.globalAlpha = 0.92 * flick;
+      c.save(); c.globalAlpha = this.mode === 'battle' ? 0.34 : 0.5;
       c.font = `900 ${size}px "Trebuchet MS", system-ui, sans-serif`;
-      c.shadowColor = col; c.shadowBlur = 22;
-      c.strokeStyle = col; c.lineWidth = 1.6;
-      const w = c.measureText(txt).width + 30;
-      c.beginPath(); c.roundRect(x - w / 2, y - size - 12, w, size + 24, 10); c.stroke();
+      c.shadowColor = col; c.shadowBlur = 14;
+      c.strokeStyle = col; c.lineWidth = 1.4;
+      const w = c.measureText(txt).width + 26;
+      c.beginPath(); c.roundRect(x - w / 2, y - size - 10, w, size + 20, 10); c.stroke();
       c.fillStyle = '#fff5f7'; c.fillText(txt, x, y);
       c.restore();
     }
@@ -275,6 +275,44 @@ export class Scene {
     if (Math.random() < 0.55) this.steam(x, y - 58 - lift, 1);
     if (heat >= 5 && Math.random() < 0.7)
       this.burst(x + (Math.random() - 0.5) * 130, y - 44, 1, '#ffcf5c', 70, 0.45, 3, 220);
+  }
+  serveArc(c) {
+    // Golden plating trajectory from wok to guest: the serve decision made visible.
+    c.save();
+    const x0 = 640, y0 = 330, x1 = 1010, y1 = 300, cx = 825, cy = 150;
+    c.strokeStyle = 'rgba(255,207,92,0.95)'; c.lineWidth = 5; c.setLineDash([1, 16]);
+    c.lineCap = 'round'; c.shadowColor = '#ffb84d'; c.shadowBlur = 12;
+    c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(cx, cy, x1, y1); c.stroke();
+    c.setLineDash([]);
+    for (let i = 0; i < 5; i++) {
+      const t = ((this.t * 0.16 + i / 5) % 1);
+      const x = (1-t)*(1-t)*x0 + 2*(1-t)*t*cx + t*t*x1;
+      const y = (1-t)*(1-t)*y0 + 2*(1-t)*t*cy + t*t*y1;
+      const g = c.createRadialGradient(x, y, 1, x, y, 26);
+      g.addColorStop(0, 'rgba(255,190,80,0.95)'); g.addColorStop(1, 'rgba(255,120,50,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, 26, 0, 7); c.fill();
+      c.fillStyle = '#ffcf5c'; c.beginPath(); c.arc(x, y, 5.5, 0, 7); c.fill();
+    }
+    // Big wok-hei flame heart at the arc apex
+    const fx = 825, fy = 268 + Math.sin(this.t * 3) * 5, fh = 74 + this.heat * 7;
+    const glow = c.createRadialGradient(fx, fy, 8, fx, fy, 150);
+    glow.addColorStop(0, 'rgba(255,140,50,0.42)'); glow.addColorStop(1, 'rgba(255,140,50,0)');
+    c.fillStyle = glow; c.beginPath(); c.arc(fx, fy, 150, 0, 7); c.fill();
+    const cols = ['#ff6d00', '#ffb300', '#ffe082'];
+    for (let layer = 0; layer < 3; layer++) {
+      const w = 40 - layer * 11, h = fh * (1.25 - layer * 0.3);
+      const wob = Math.sin(this.t * 9 + layer * 2) * 7;
+      c.fillStyle = cols[layer]; c.globalAlpha = 0.92 - layer * 0.14;
+      c.beginPath(); c.moveTo(fx - w, fy + 46);
+      c.bezierCurveTo(fx - w * 1.15, fy + 46 - h * 0.4, fx - w * 0.25, fy + 46 - h * 0.62, fx + wob, fy + 46 - h);
+      c.bezierCurveTo(fx + w * 0.55, fy + 46 - h * 0.66, fx + w * 1.05, fy + 46 - h * 0.34, fx + w, fy + 46);
+      c.quadraticCurveTo(fx, fy + 64, fx - w, fy + 46); c.fill();
+    }
+    c.globalAlpha = 1;
+    c.fillStyle = '#fff3d6'; c.font = '900 19px "Trebuchet MS",sans-serif'; c.textAlign = 'center';
+    c.shadowColor = '#ff6d00'; c.shadowBlur = 14;
+    c.fillText('WOK HEI', fx, fy + 82);
+    c.restore();
   }
   updateParticles(c, dt) {
     this.particles = this.particles.filter(p => (p.life -= dt) > 0);

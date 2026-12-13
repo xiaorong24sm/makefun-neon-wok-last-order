@@ -103,7 +103,7 @@ function titleHTML() {
     </div>
     <p style="margin-top:22px;font-size:13.5px;font-weight:700;color:rgba(246,239,224,.8)">
       Mouse or keys <span class="kbd">1</span>-<span class="kbd">7</span> play cards,
-      <span class="kbd">Enter</span> serve, <span class="kbd">E</span> end turn. 64 cards - 15 guests - 18 relics - one last order.</p>
+      <span class="kbd">Enter</span> serve, <span class="kbd">E</span> end turn. 64 cards - 18 relics - 15 floors - 15 customers - one last order.</p>
   </div></div>`;
 }
 const NODE_META = { battle: ['Battle', 'battle'], elite: ['Elite', 'elite'], shop: ['Shop', 'shop'],
@@ -149,9 +149,10 @@ function guestHTML(g, i) {
   const intent = INTENT_TEXT[g.intent];
   const tastes = `<span class="like">Loves ${g.likes.join(' + ') || 'anything'}</span>` +
     (g.hates.length ? ` - <span class="hate">${g.hiddenHates ? 'Hates ???' : 'Hates ' + g.hates.join(' + ')}</span>` : '');
+  const mood = g.gone ? 'calm' : pct >= 75 ? 'happy' : g.pat <= 4 ? 'angry' : pct < 35 ? 'hungry' : 'calm';
   return `<div class="guest ${i === target ? 'target' : ''} ${g.gone ? 'gone' : ''}" data-guest="${i}">
-    <div class="intent"><b>${intent[0]}</b><span class="sub">${intent[1]}</span></div>
-    <div class="gcard">${guestArt({ ...meta, id: g.id }, g.id === 'king' ? 118 : 96)}
+    <div class="intent"><b>${intent[0]}</b><span class="sub">${intent[1]}</span><span class="patpill ${g.pat <= 4 ? 'low' : ''}">PATIENCE ${Math.max(0, g.pat)} - next: ${intent[1].toLowerCase()}</span></div>
+    <div class="gcard">${guestArt({ ...meta, id: g.id }, g.id === 'king' ? 176 : 148, mood)}
       <h4>${esc(g.name)}</h4><div class="title">${esc(g.course || g.title)}</div>
       <div class="bowlbar"><i style="width:${pct}%"></i><span>APPETITE ${g.fed} / ${g.app}</span></div>
       <div class="patrow"><span class="pat ${g.pat <= 4 && !g.gone ? 'low' : ''}">&#8987; PATIENCE ${Math.max(0, g.pat)}</span>
@@ -182,16 +183,24 @@ function battleHTML() {
       `data-hand="${i}" style="transform:rotate(${rot}deg) translateY(${lift}px)"`);
   }).join('');
   const tut = tutorialHTML();
+  const chainN = preview ? Math.round((preview.chainMul - 1) / 0.25) : 0;
+  const remain = tgt ? Math.max(0, tgt.app - tgt.fed) : 0;
+  const chainStrip = `<div id="chainstrip"><span>WOK HEI CHAIN</span>${[0,1,2].map(i =>
+    `<span class="pep ${i < b.wok.length ? 'on' : ''}">${icon('chili', 22)}</span>`).join('')}
+    <span class="chainval">x${preview ? preview.chainMul.toFixed(2) : '1.00'}</span>
+    <span style="opacity:.85">HEAT x${preview ? preview.heatMul : '1.0'}</span></div>`;
   return `<div class="screen">
     <div id="vignette-bad"></div>
     ${tut}
     <div id="guests">${b.guests.map(guestHTML).join('')}</div>
     <div id="wokui">
+      ${chainStrip}
       <div id="slots">${slots}</div>
       <div id="heatwrap"><div id="heatbar">${heatbar}</div>
         <div id="heatlabel">HEAT ${b.heat} - ${heatName}</div></div>
-      ${preview ? `<div id="dishpreview">${esc(preview.name)}${preview.recipe ? ' - RECIPE!' : ''}:
-        <b>${preview.value} FEED</b>
+      ${preview ? `<div id="dishpreview">${esc(preview.name)}${preview.recipe ? ' - SECRET RECIPE!' : ''}
+        <span id="versus"><span class="remain">APPETITE LEFT <b>${remain}</b></span><span class="vs">VS</span>
+        <span class="serveval">SERVE <b>${preview.value}</b></span><span>${preview.value >= remain ? 'FULL!' : 'still hungry'}</span></span>
         <span style="opacity:.85">chain x${preview.chainMul.toFixed(2)} - heat x${preview.heatMul} - taste x${preview.tasteMul.toFixed(2)}${preview.recipeBonus ? ' + ' + preview.recipeBonus : ''}</span>
         ${preview.notes.length ? `<span class="warn">${esc(preview.notes.join(' - '))}</span>` : ''}</div>`
         : `<div id="dishpreview">Play cards into the wok in order: <b>BASE - MAIN - FINISH</b>. Click a guest to target them.</div>`}
@@ -397,6 +406,7 @@ function handleEvents(ev) {
       audio.play('phase'); juice('l'); scene.burst(940, 260, 46, '#ff4d6d', 280, 1, 6, 120);
     } else if (e.t === 'serve') {
       banner(e.name.toUpperCase(), `${e.heatName} - CHAIN x${e.chainMul.toFixed(2)}${e.recipe ? ' - SECRET RECIPE!' : ''}`);
+      floater(700, 300, e.recipe ? 'SECRET RECIPE!' : 'PLATED!', '#8fe3a8', 30);
       scene.toss = 1; scene.steam(352, 360, 14);
       scene.burst(352, 392, 18, '#ffb84d', 190, 0.6, 4, 200);
       audio.play('serve'); setTimeout(() => audio.play('sizzle'), 90); juice('m');
@@ -571,7 +581,7 @@ function stageShot(kind) {
     king.phase = 1; king.course = 'Course II - The Main Event';
     king.likes = ['spicy', 'umami']; king.hates = ['fresh'];
     king.app = 195; king.fed = 54; king.pat = 11; king.intent = 'picky';
-    battle.hand = ['scallion', 'rice', 'egg', 'noodle', 'mango', 'toss'];
+    battle.hand = ['scallion', 'rice', 'egg', 'noodle', 'mango'];
     battle.wok = ['chilioil', 'crayfish', 'peanut'];
     battle.draw = run.deck.slice(0, 9); battle.discard = run.deck.slice(0, 7);
     battle.energy = 2; battle.heat = 5; target = 0; screen = 'battle';

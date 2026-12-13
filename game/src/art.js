@@ -55,7 +55,14 @@ const P = {
 export function icon(name, size = 64) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 80 80" aria-hidden="true">${P[name] || P.star}</svg>`;
 }
-export function guestArt(g, size = 108) {
+export function guestArt(g, size = 108, mood = 'calm') {
+  const face = mood === 'happy'
+    ? '<path d="M42 50q5-6 10 0M68 50q5-6 10 0" stroke="#26222e" stroke-width="3.6" fill="none" stroke-linecap="round"/><path d="M46 68c8 9 20 9 28 0c-3 10-25 10-28 0z" fill="#7e2a1e"/><ellipse cx="36" cy="64" rx="8" ry="5" fill="rgba(255,120,110,.55)"/><ellipse cx="84" cy="64" rx="8" ry="5" fill="rgba(255,120,110,.55)"/>'
+    : mood === 'angry'
+    ? '<path d="M40 44l13 6M80 44l-13 6" stroke="#26222e" stroke-width="4" stroke-linecap="round"/><circle cx="47" cy="56" r="3.6" fill="#26222e"/><circle cx="73" cy="56" r="3.6" fill="#26222e"/><path d="M50 76c6-5 14-5 20 0" stroke="#26222e" stroke-width="3.6" fill="none" stroke-linecap="round"/>'
+    : mood === 'hungry'
+    ? '<circle cx="47" cy="54" r="4.4" fill="#26222e"/><circle cx="73" cy="54" r="4.4" fill="#26222e"/><ellipse cx="60" cy="72" rx="7" ry="9" fill="#7e2a1e"/>'
+    : '<circle cx="47" cy="55" r="3.6" fill="#26222e"/><circle cx="73" cy="55" r="3.6" fill="#26222e"/><path d="M48 72c7 6 17 6 24 0" stroke="#26222e" stroke-width="3.6" fill="none" stroke-linecap="round"/>';
   const acc = {
     tie: '<path d="M60 96l-6 26 6 10 6-10z" fill="#d93a2b"/>',
     glasses: '<g stroke="#22222e" stroke-width="3.4" fill="none"><circle cx="46" cy="52" r="11"/><circle cx="74" cy="52" r="11"/><path d="M57 52h6"/></g>',
@@ -72,7 +79,6 @@ export function guestArt(g, size = 108) {
     <path d="M48 92h24l-12 16z" fill="rgba(255,255,255,.35)"/>
     <circle cx="60" cy="54" r="34" fill="${g.skin}"/>
     <path d="M26 52a34 32 0 0 1 68 0c-8-16-20-22-34-22S34 36 26 52z" fill="${g.hair}"/>
-    <circle cx="47" cy="55" r="3.6" fill="#26222e"/><circle cx="73" cy="55" r="3.6" fill="#26222e"/>
-    <path d="M48 72c7 6 17 6 24 0" stroke="#26222e" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+    ${face}
     ${drunk}${acc}</svg>`;
 }
