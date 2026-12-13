@@ -12,8 +12,10 @@
     background: radial-gradient(1100px 620px at 50% 38%, #1d2147 0%, #07091a 72%); }
   #stage { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden;
     border-radius: 14px; box-shadow: 0 30px 90px rgba(0,0,0,.75), 0 0 0 2px rgba(255,207,92,.25); }
-  #scene { position: absolute; inset: 0; }
-  #ui { position: absolute; inset: 0; }
+  #scene { position: absolute; inset: 0; z-index: 0; }
+  #stage::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: radial-gradient(1050px 620px at 41% 49%, transparent 58%, rgba(3,4,14,.42) 100%); }
+  #ui { position: absolute; inset: 0; z-index: 2; }
   button { font-family: inherit; cursor: pointer; border: none; }
   .btn { background: linear-gradient(180deg, #ffcf5c, #f49b33); color: #3a1c07; font-weight: 900;
     border-radius: 12px; padding: 12px 22px; font-size: 17px; letter-spacing: .4px;
@@ -25,7 +27,7 @@
   .btn.teal { background: linear-gradient(180deg, #3fd8c6, #159a8c); color: #06302b; box-shadow: 0 5px 0 #0b5f56, 0 10px 22px rgba(0,0,0,.45); }
   .btn.ghost { background: rgba(20,22,44,.78); color: #f6efe0; box-shadow: inset 0 0 0 2px rgba(255,207,92,.5); }
   .panel { background: linear-gradient(165deg, rgba(33,28,54,.94), rgba(18,16,36,.96));
-    border: 2px solid rgba(255,207,92,.45); border-radius: 18px; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+    border: 2px solid rgba(255,207,92,.45); border-radius: 18px; box-shadow: 16px 26px 56px rgba(0,0,0,.6); }
   /* ---------- top bar ---------- */
   #topbar { position: absolute; top: 0; left: 0; right: 0; height: 50px; display: flex; align-items: center;
     gap: 10px; padding: 0 16px; background: linear-gradient(180deg, rgba(8,9,26,.88), rgba(8,9,26,.55) 78%, transparent);
@@ -48,7 +50,7 @@
       repeating-linear-gradient(115deg, rgba(138,109,75,.05) 0 2px, transparent 2px 7px),
       radial-gradient(120px 70px at 50% 0%, rgba(255,255,255,.85), transparent 70%),
       linear-gradient(170deg, #fff8ea, #f3e2c2 62%, #e7cf9f); color: #33241a;
-    border: 3px solid #8a6d4b; box-shadow: inset 0 0 0 2px rgba(255,255,255,.65), inset 0 -14px 24px rgba(138,109,75,.22), 0 12px 26px rgba(0,0,0,.55);
+    border: 3px solid #8a6d4b; box-shadow: inset 0 0 0 2px rgba(255,255,255,.65), inset 0 -14px 24px rgba(138,109,75,.22), 10px 14px 26px rgba(0,0,0,.55);
     padding: 26px 10px 8px; text-align: center; transition: transform .14s cubic-bezier(.34,1.56,.64,1), box-shadow .14s; }
   .card::before { content: ""; position: absolute; inset: 5px; border: 1.5px solid rgba(138,109,75,.4);
     border-radius: 10px; pointer-events: none; }
@@ -86,14 +88,14 @@
   #hand .card h4 { min-height: 0; font-size: 16.5px; }
   .card .art svg { width: 94px; height: 94px; }
   #hand .card.playable:hover { transform: translateY(-56px) rotate(0deg) scale(1.14) !important; z-index: 60;
-    box-shadow: 0 26px 44px rgba(0,0,0,.65); }
+    box-shadow: 14px 28px 44px rgba(0,0,0,.65); }
   /* ---------- battle ---------- */
   #guests { position: absolute; top: 56px; right: 20px; width: 760px; display: flex; gap: 12px;
     justify-content: flex-end; z-index: 20; }
   .guest { width: 276px; text-align: center; position: relative; cursor: pointer;
     transition: transform .15s; }
   .guest:hover { transform: translateY(-3px); }
-  .guest.target .gcard { border-color: #ffcf5c; box-shadow: 0 0 0 3px rgba(255,207,92,.8), 0 18px 36px rgba(0,0,0,.55); }
+  .guest.target .gcard { border-color: #ffcf5c; box-shadow: 0 0 0 3px rgba(255,207,92,.8), 16px 20px 38px rgba(0,0,0,.55); }
   .guest.gone { opacity: .38; filter: grayscale(.8); pointer-events: none; }
   .guest.fed .gcard { animation: fedBounce .62s cubic-bezier(.34,1.8,.64,1); }
   @keyframes fedBounce { 0% { transform: scale(1);} 35% { transform: scale(1.07) translateY(-7px) rotate(-1.2deg);}
@@ -105,22 +107,22 @@
     100% { transform: translate(calc(var(--dx) * 1.55), calc(var(--dy) * .55)) scale(.92) rotate(0deg); opacity: 0;} }
   .intent { display: inline-block; background-image: linear-gradient(180deg,#fffdf4,#f7e8c8); max-width: 248px; background: #fff8ea; color: #33241a; font-weight: 900;
     font-size: 15px; padding: 7px 12px; border-radius: 12px; position: relative; z-index: 4;
-    box-shadow: 0 6px 16px rgba(0,0,0,.45); border: 2px solid #8a6d4b; }
+    box-shadow: 7px 9px 16px rgba(0,0,0,.45); border: 2px solid #8a6d4b; }
   .intent::after { content: ""; position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%);
     border: 5px solid transparent; border-top: 7px solid #fff8ea; }
   .intent b { color: #c22f1d; }
   .intent .sub { display: block; font-size: 10px; font-weight: 700; color: #7a5c40; }
   .gcard { margin-top: 9px; background: radial-gradient(190px 150px at 50% 18%, rgba(255,184,77,.24), transparent 70%), repeating-linear-gradient(45deg, rgba(255,207,92,.045) 0 6px, transparent 6px 12px), linear-gradient(175deg, rgba(52,43,84,.95), rgba(20,17,42,.96)); backdrop-filter: blur(3px);
     border: 2.5px solid rgba(255,255,255,.28); border-radius: 16px; padding: 6px 9px 10px;
-    box-shadow: 0 16px 32px rgba(0,0,0,.5); }
+    box-shadow: 14px 18px 34px rgba(0,0,0,.52); }
   .gcard h4 { font-size: 19px; line-height: 1.1; }
   .gcard .title { font-size: 10.5px; color: #ffcf5c; font-weight: 800; letter-spacing: .4px; min-height: 13px; }
   .bowlbar { height: 17px; background: rgba(0,0,0,.55); border-radius: 4px 4px 12px 12px; overflow: hidden;
     border: 1.5px solid rgba(255,255,255,.3); position: relative; margin-top: 5px; }
   .bowlbar i { display: block; height: 100%; background: linear-gradient(90deg, #f49b33, #ffcf5c);
     transition: width .45s cubic-bezier(.34,1.3,.64,1); }
-  .bowlbar span { position: absolute; inset: 0; font-size: 11.5px; font-weight: 900; color: #fff;
-    text-shadow: 0 1px 3px #000; display: grid; place-items: center; }
+  .bowlbar > span { position: absolute; inset: 0; font-size: 11.5px; font-weight: 900; color: #fff;
+    text-shadow: 0 1px 3px #000; display: flex; align-items: center; justify-content: center; gap: 4px; }
   .patrow { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 12px; white-space: nowrap; font-weight: 900; }
   .pat { padding: 2px 9px; border-radius: 999px; background: rgba(46,196,182,.25); border: 1.5px solid #2ec4b6; }
   .pat.low { background: rgba(217,58,43,.35); border-color: #ff6b5e; animation: pulse .7s infinite alternate; }
