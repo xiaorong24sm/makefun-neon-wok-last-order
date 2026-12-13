@@ -57,8 +57,9 @@
     animation: foil 3.2s ease-in-out infinite; }
   @keyframes foil { 0%, 55% { transform: translateX(-55%);} 85%, 100% { transform: translateX(55%);} }
   .card .art { height: 82px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 6px; position: relative;
-    border: 2px solid rgba(51,36,26,.25); overflow: hidden; box-shadow: inset 0 8px 14px rgba(255,255,255,.5), inset 0 -10px 16px rgba(51,36,26,.22); }
-  .card h4 { font-size: 17px; line-height: 1.05; min-height: 31px; }
+    border: 2px solid rgba(51,36,26,.25); overflow: hidden; box-shadow: inset 0 10px 16px rgba(255,255,255,.55), inset 0 -14px 20px rgba(51,36,26,.30), inset 0 0 0 1px rgba(255,255,255,.35); }
+  .card .art::after { content:""; position:absolute; inset:0; background: radial-gradient(90px 46px at 50% 88%, rgba(51,36,26,.28), transparent 70%), linear-gradient(180deg, rgba(255,255,255,.28), transparent 42%); pointer-events:none; }
+  .card h4 { font-size: 17.5px; letter-spacing:.1px; text-shadow: 0 1px 0 rgba(255,255,255,.6); line-height: 1.05; min-height: 31px; }
   .card .feed { font-size: 13.5px; font-weight: 900; color: #b3541e; }
   .card p { font-size: 12px; line-height: 1.25; color: #5d4632; margin-top: 2px; }
   .card .cost { position: absolute; top: -11px; left: -11px; width: 38px; height: 38px; border-radius: 50%;
@@ -77,9 +78,9 @@
     display: grid; place-items: center; border: 2.5px solid #0b5f56; }
   .card.playable { cursor: pointer; }
   .card.dim { filter: grayscale(.55) brightness(.72); }
-  #hand { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+  #hand { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%);
     display: flex; justify-content: center; z-index: 30; height: 250px; align-items: flex-end; }
-  #hand .card { margin: 0 -13px; width: 158px; height: 226px; transform-origin: 50% 115%; }
+  #hand .card { margin: 0 -13px; width: 158px; height: 218px; transform-origin: 50% 115%; }
   #hand .card.playable:hover { transform: translateY(-56px) rotate(0deg) scale(1.14) !important; z-index: 60;
     box-shadow: 0 26px 44px rgba(0,0,0,.65); }
   /* ---------- battle ---------- */
@@ -98,14 +99,14 @@
   @keyframes dishFly { 0% { transform: translate(0,0) scale(.7) rotate(-14deg); opacity: 0;}
     14% { opacity: 1;} 55% { transform: translate(var(--dx), var(--dy)) scale(1.12) rotate(9deg);}
     100% { transform: translate(calc(var(--dx) * 1.55), calc(var(--dy) * .55)) scale(.92) rotate(0deg); opacity: 0;} }
-  .intent { display: inline-block; max-width: 248px; background: #fff8ea; color: #33241a; font-weight: 900;
-    font-size: 14px; padding: 7px 12px; border-radius: 12px; position: relative; z-index: 4;
+  .intent { display: inline-block; background-image: linear-gradient(180deg,#fffdf4,#f7e8c8); max-width: 248px; background: #fff8ea; color: #33241a; font-weight: 900;
+    font-size: 15px; padding: 7px 12px; border-radius: 12px; position: relative; z-index: 4;
     box-shadow: 0 6px 16px rgba(0,0,0,.45); border: 2px solid #8a6d4b; }
   .intent::after { content: ""; position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%);
     border: 5px solid transparent; border-top: 7px solid #fff8ea; }
   .intent b { color: #c22f1d; }
   .intent .sub { display: block; font-size: 10px; font-weight: 700; color: #7a5c40; }
-  .gcard { margin-top: 9px; background: linear-gradient(175deg, rgba(44,37,72,.94), rgba(22,19,44,.95)); backdrop-filter: blur(3px);
+  .gcard { margin-top: 9px; background: radial-gradient(190px 150px at 50% 18%, rgba(255,184,77,.20), transparent 70%), linear-gradient(175deg, rgba(52,43,84,.95), rgba(20,17,42,.96)); backdrop-filter: blur(3px);
     border: 2.5px solid rgba(255,255,255,.28); border-radius: 16px; padding: 6px 9px 10px;
     box-shadow: 0 16px 32px rgba(0,0,0,.5); }
   .gcard h4 { font-size: 19px; line-height: 1.1; }
@@ -120,8 +121,8 @@
   .pat { padding: 2px 9px; border-radius: 999px; background: rgba(46,196,182,.25); border: 1.5px solid #2ec4b6; }
   .pat.low { background: rgba(217,58,43,.35); border-color: #ff6b5e; animation: pulse .7s infinite alternate; }
   @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.1); } }
-  .tastes { font-size: 11px; font-weight: 800; margin-top: 5px; line-height: 1.5; }
-  .tastes .like { color: #8fe3a8; } .tastes .hate { color: #ff9a8a; }
+  .tastes { font-size: 11.5px; font-weight: 800; margin-top: 5px; line-height: 1.5; }
+  .tastes .like { color: #a8f0bc; } .tastes .hate { color: #ffb3a8; }
   #wokui { position: absolute; left: 86px; top: 152px; width: 536px; z-index: 34; text-align: center; }
   #slots { display: flex; gap: 10px; justify-content: center; }
   .slot { width: 118px; height: 92px; border-radius: 13px; border: 2.5px dashed rgba(255,207,92,.75);
@@ -233,7 +234,7 @@
   .mapnode.here { border-color: #2ec4b6; box-shadow: 0 0 0 4px rgba(46,196,182,.65), 0 10px 22px rgba(0,0,0,.55); }
   .mapnode.boss { width: 92px; height: 92px; margin: -46px 0 0 -46px; border-color: #ff4d6d;
     background: radial-gradient(circle at 35% 30%, #8a1f2d, #420d18); }
-  .mapnode.boss small { top: 96px; font-size: 13px; color: #ffb3c0; }
+  .mapnode.boss small { top: 96px; font-size: 13px; color: #ffb3c0; transform: translateX(-78%); background: rgba(10,12,30,.72); padding: 2px 8px; border-radius: 999px; }
   @keyframes nodeGlow { from { box-shadow: 0 0 6px rgba(255,207,92,.4); } to { box-shadow: 0 0 26px rgba(255,207,92,.95); } }
   .actlabel { position: absolute; font-size: 13px; font-weight: 900; letter-spacing: 2.4px; color: rgba(255,233,176,.75);
     text-shadow: 0 2px 6px #000; transform: translateX(-50%); white-space: nowrap; }
