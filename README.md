@@ -49,7 +49,7 @@ Keys: `1`-`7` play a card, `Enter` serve, `E` end turn, arrows switch guest,
 - Animated serve: flying plate, wok-toss ingredient arcs, confetti, chain-pitch
   chimes, plate clink and a plucked pentatonic market loop, all procedural
 - Balance checked headlessly: greedy / noisy / archetype bots play full runs
-  in `tools/sim.mjs` (greedy win rate about 56% over 600 seeded runs)
+  in `tools/sim.mjs` (greedy win rate about 60% over 600 seeded runs)
 
 ## Tech
 
