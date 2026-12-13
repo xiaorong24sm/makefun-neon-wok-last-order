@@ -1,22 +1,24 @@
 // Procedural WebAudio: sizzle, chop, bell, till, stars + a plucked night-market loop.
 export class AudioEngine {
-  constructor() { this.ctx = null; this.muted = false; this.musicTimer = null; this.step = 0; }
+  constructor() { this.ctx = null; this.muted = false; this.musicTimer = null; this.step = 0; this.volume = 0.55; this._pitch = 1; }
   ensure() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
-    this.master = this.ctx.createGain(); this.master.gain.value = this.muted ? 0 : 0.55;
+    this.master = this.ctx.createGain(); this.master.gain.value = this.muted ? 0 : this.volume;
     this.master.connect(this.ctx.destination);
     this.startMusic();
   }
-  setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 0.55; }
+  setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : this.volume; }
+  setVolume(v) { this.volume = Math.max(0, Math.min(1, v));
+    if (this.master && !this.muted) this.master.gain.value = this.volume; }
   tone(freq, dur = 0.18, type = 'sine', vol = 0.2, slideTo = null, delay = 0) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime + delay;
     const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-    o.type = type; o.frequency.setValueAtTime(freq, t);
-    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    o.type = type; o.frequency.setValueAtTime(freq * this._pitch, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo * this._pitch, t + dur);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
   }
@@ -28,12 +30,18 @@ export class AudioEngine {
     const d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
     const src = this.ctx.createBufferSource(); src.buffer = buf;
-    const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.7;
+    const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq * this._pitch; f.Q.value = 0.7;
     const g = this.ctx.createGain(); g.gain.value = vol;
     src.connect(f); f.connect(g); g.connect(this.master); src.start(t);
   }
-  play(name) {
+  // pitch: per-event variation so repeated verbs never sound identical
+  // (sizzle climbs with heat, coins/clicks jitter a few percent).
+  play(name, pitch = 1) {
     if (!this.ctx || this.muted) return;
+    this._pitch = pitch;
+    try { this._play(name); } finally { this._pitch = 1; }
+  }
+  _play(name) {
     switch (name) {
       case 'card': this.noise(0.09, 0.10, 1800); this.tone(520, 0.07, 'triangle', 0.08, 760); break;
       case 'sizzle': this.noise(0.55, 0.20, 4200); this.noise(0.3, 0.10, 6500, 0.05); break;
