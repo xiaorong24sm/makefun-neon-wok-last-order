@@ -39,13 +39,14 @@ export class Scene {
       this.shake = Math.max(0, this.shake - dt * 1.6);
     }
     this.sky(c, W, H); this.street(c, W, H); this.signs(c); if (this.mode === 'title') this.arch(c); this.lanterns(c);
-    this.crowdLayer(c, dt);
+    if (this.mode === 'title') this.crowdLayer(c, dt);
     const hz = c.createLinearGradient(0, 150, 0, 560);
     hz.addColorStop(0, 'rgba(90,110,190,0)'); hz.addColorStop(0.55, 'rgba(90,110,190,0.10)'); hz.addColorStop(1, 'rgba(20,16,44,0)');
     c.fillStyle = hz; c.fillRect(0, 150, W, 410);
     if (this.mode === 'battle') this.laneProps(c);
     if (this.mode === 'battle' || this.mode === 'title') { this.stall(c); this.cook(c); this.wok(c, dt); }
-    else if (this.mode !== 'map') { c.save(); c.globalAlpha = 0.72; this.laneProps(c); this.stall(c); this.cook(c); c.restore(); }
+    else if (this.mode !== 'map') { c.save(); c.globalAlpha = 0.88; c.translate(0, 44); this.laneProps(c); this.stall(c); this.cook(c); c.restore(); }
+    this.backStalls(c);
     if (this.mode === 'battle') this.serveArc(c);
     this.updateParticles(c, dt);
     this.foreground(c);
@@ -56,7 +57,7 @@ export class Scene {
   }
   sky(c, W, H) {
     const g = c.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#0b1026'); g.addColorStop(0.45, '#1a1e3d'); g.addColorStop(0.72, '#33233d'); g.addColorStop(1, '#1c1426');
+    g.addColorStop(0, '#0a0e24'); g.addColorStop(0.42, '#1c2044'); g.addColorStop(0.7, '#3d2742'); g.addColorStop(1, '#20162c');
     c.fillStyle = g; c.fillRect(0, 0, W, H);
     if (this.mode === 'title') { c.fillStyle = 'rgba(245,236,215,0.14)'; c.beginPath(); c.arc(640, 104, 58, 0, 7); c.fill(); c.fillStyle = '#f5ecd7'; c.beginPath(); c.arc(640, 104, 27, 0, 7); c.fill(); }
     c.fillStyle = 'rgba(255,255,255,0.75)';
@@ -67,7 +68,7 @@ export class Scene {
     const roofs = [[0,190,180],[150,150,150],[290,205,190],[460,140,160],[600,185,210],[790,145,170],[940,200,180],[1100,160,190]];
     for (const [x, y, w] of roofs) { c.fillRect(x, y, w, 400); c.beginPath(); c.moveTo(x - 8, y); c.lineTo(x + w / 2, y - 34); c.lineTo(x + w + 8, y); c.fill(); }
     c.fillStyle = 'rgba(255,196,96,0.34)';
-    for (let i = 0; i < 46; i++) { const x = (i * 173) % 1260 + 8, y = 190 + (i * 67) % 210; if ((i * 7) % 3) c.fillRect(x, y, 6, 9); }
+    for (let i = 0; i < 22; i++) { const x = (i * 173) % 1260 + 8, y = 190 + (i * 67) % 210; if ((i * 7) % 3) c.fillRect(x, y, 6, 9); }
   }
   street(c, W, H) {
     const g = c.createLinearGradient(0, 470, 0, H);
@@ -104,14 +105,14 @@ export class Scene {
     }
   }
   lanterns(c) {
-    c.save(); c.globalAlpha = this.mode === 'title' ? 1 : 0.72;
-    for (let row = 0; row < 2; row++) {
+    c.save(); c.globalAlpha = this.mode === 'title' ? 1 : 0.5;
+    for (let row = 0; row < (this.mode === 'title' ? 2 : 1); row++) {
       const y0 = 34 + row * 58, sag = 42 - row * 8;
       c.strokeStyle = 'rgba(20,16,30,0.8)'; c.lineWidth = 2.5; c.beginPath();
       for (let x = -20; x <= 1300; x += 40) { const y = y0 + Math.sin((x / 1280) * Math.PI) * sag; x === -20 ? c.moveTo(x, y) : c.lineTo(x, y); }
       c.stroke();
-      for (let i = 0; i < 11; i++) {
-        const x = 56 + i * 118 + row * 52, y = y0 + Math.sin((x / 1280) * Math.PI) * sag + 22;
+      for (let i = 0; i < 9; i++) {
+        const x = 84 + i * 142 + row * 52, y = y0 + Math.sin((x / 1280) * Math.PI) * sag + 22;
         const sway = Math.sin(this.t * 1.3 + i * 1.9 + row) * 4;
         const g = c.createRadialGradient(x + sway, y, 2, x + sway, y, 34);
         g.addColorStop(0, 'rgba(255,120,80,0.55)'); g.addColorStop(1, 'rgba(255,80,60,0)');
@@ -187,37 +188,6 @@ export class Scene {
       c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(x + 3, 496, 4, 20);
       c.fillStyle = '#f3e5c3'; c.fillRect(x + 2, 504, 12, 10);
     });
-    // dining tables with bowls + seated silhouettes, right of centre
-    for (const [tx, ty, sc] of [[858, 502, 1], [972, 540, 0.82]]) {
-      c.save(); c.translate(tx, ty); c.scale(sc, sc);
-      c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(0, 58, 86, 13, 0, 0, 7); c.fill();
-      // seated guest silhouette
-      c.fillStyle = 'rgba(14,13,32,0.88)';
-      c.beginPath(); c.arc(-58, -34, 17, 0, 7); c.fill();
-      c.beginPath(); c.roundRect(-80, -20, 44, 62, 16); c.fill();
-      c.strokeStyle = 'rgba(14,13,32,0.88)'; c.lineWidth = 11; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(-42, 2); c.lineTo(-8, -12 + Math.sin(this.t * 3 + tx) * 3); c.stroke();
-      // table
-      const tg = c.createLinearGradient(0, -18, 0, 44);
-      tg.addColorStop(0, '#7a5a3c'); tg.addColorStop(1, '#463322');
-      c.fillStyle = tg; c.beginPath(); c.roundRect(-72, -16, 144, 15, 6); c.fill();
-      c.fillStyle = '#38291a'; c.fillRect(-60, 0, 10, 48); c.fillRect(50, 0, 10, 48);
-      // bowls + cups on table
-      for (const bx of [-34, 22]) {
-        c.fillStyle = '#f6efe0'; c.beginPath(); c.moveTo(bx - 19, -18); c.quadraticCurveTo(bx, 2, bx + 19, -18); c.closePath(); c.fill();
-        c.fillStyle = '#e8a34d'; c.beginPath(); c.ellipse(bx, -18, 19, 5, 0, 0, 7); c.fill();
-        c.strokeStyle = 'rgba(235,242,245,0.5)'; c.lineWidth = 3;
-        c.beginPath(); c.moveTo(bx - 5, -26); c.quadraticCurveTo(bx - 10, -40, bx - 4, -52); c.stroke();
-      }
-      c.fillStyle = '#2ec4b6'; c.beginPath(); c.roundRect(52, -30, 13, 15, 3); c.fill();
-      // stools
-      for (const sx of [-96, 84]) {
-        c.fillStyle = '#7fbf5a'; c.beginPath(); c.ellipse(sx, 26, 21, 7, 0, 0, 7); c.fill();
-        c.strokeStyle = '#3d5c2a'; c.lineWidth = 5;
-        c.beginPath(); c.moveTo(sx - 12, 30); c.lineTo(sx - 16, 56); c.moveTo(sx + 12, 30); c.lineTo(sx + 16, 56); c.stroke();
-      }
-      c.restore();
-    }
     c.restore();
   }
   stall(c) {
@@ -263,10 +233,10 @@ export class Scene {
   }
   cook(c) {
     const bob = Math.sin(this.t * 2.2) * 3, toss = Math.max(0, this.toss);
-    const x = 104, y = 486 + bob;
+    const x = 140, y = 502 + bob;
     c.save(); c.translate(x, y);
     const squash = 1 - toss * 0.10;
-    c.scale(1 + toss * 0.06, squash);
+    c.scale(1.18 * (1 + toss * 0.06), 1.18 * squash);
     // body: shirt + apron
     c.fillStyle = '#2ec4b6'; c.beginPath(); c.roundRect(-40, -118, 80, 122, 26); c.fill();
     const cg2 = c.createLinearGradient(-40, -118, 40, 4);
@@ -307,10 +277,15 @@ export class Scene {
     c.strokeStyle = '#2b2b3a'; c.lineWidth = 3; c.beginPath(); c.arc(0, -136, 10, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
     c.fillStyle = 'rgba(255,120,110,0.5)';
     c.beginPath(); c.arc(-19, -136, 6, 0, 7); c.arc(19, -136, 6, 0, 7); c.fill();
+    c.fillStyle = '#3a2a22'; c.beginPath(); c.arc(24, -182, 13, 0, 7); c.fill();
+    c.beginPath(); c.arc(-29, -152, 8, 0, 7); c.arc(29, -152, 8, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(138,109,75,0.5)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(-22, -84); c.lineTo(-20, -8); c.moveTo(22, -84); c.lineTo(20, -8); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(-28, -100, 7, 100);
     // arms: left holds wok handle, right ladle stirring
     const stir = Math.sin(this.t * 4.2) * 12;
-    c.strokeStyle = '#f2c9a0'; c.lineWidth = 15; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(-34, -96); c.lineTo(-72, -52); c.stroke();
+    c.strokeStyle = '#f2c9a0'; c.lineWidth = 17; c.lineCap = 'round';
+    c.strokeStyle = '#159a8c'; c.beginPath(); c.moveTo(-34, -96); c.lineTo(-56, -68); c.stroke(); c.strokeStyle = '#f2c9a0'; c.beginPath(); c.moveTo(-56, -68); c.lineTo(-70, -50); c.stroke();
     c.beginPath(); c.moveTo(34, -96); c.lineTo(84, -70 + stir * 0.4); c.stroke();
     c.strokeStyle = '#90a4ae'; c.lineWidth = 6;
     c.beginPath(); c.moveTo(84, -70 + stir * 0.4); c.lineTo(118, -34 + stir); c.stroke();
@@ -408,13 +383,13 @@ export class Scene {
       c.fillStyle = '#ffcf5c'; c.beginPath(); c.arc(x, y, 5.5, 0, 7); c.fill();
     }
     // Big wok-hei flame heart at the arc apex
-    const fx = 825, fy = 268 + Math.sin(this.t * 3) * 5, fh = 74 + this.heat * 7;
+    const fx = 825, fy = 258 + Math.sin(this.t * 3) * 5, fh = 96 + this.heat * 8;
     const glow = c.createRadialGradient(fx, fy, 8, fx, fy, 150);
     glow.addColorStop(0, 'rgba(255,140,50,0.42)'); glow.addColorStop(1, 'rgba(255,140,50,0)');
     c.fillStyle = glow; c.beginPath(); c.arc(fx, fy, 150, 0, 7); c.fill();
     const cols = ['#ff6d00', '#ffb300', '#ffe082'];
     for (let layer = 0; layer < 3; layer++) {
-      const w = 40 - layer * 11, h = fh * (1.25 - layer * 0.3);
+      const w = 52 - layer * 14, h = fh * (1.25 - layer * 0.3);
       const wob = Math.sin(this.t * 9 + layer * 2) * 7;
       c.fillStyle = cols[layer]; c.globalAlpha = 0.92 - layer * 0.14;
       c.beginPath(); c.moveTo(fx - w, fy + 46);
@@ -463,34 +438,23 @@ export class Scene {
     c.beginPath(); c.moveTo(-86, -8); c.lineTo(-124, 2); c.stroke();
     c.beginPath(); c.moveTo(86, -8); c.lineTo(118, -1); c.stroke();
     c.restore();
-    // ingredient tokens orbiting the flame heart
-    const toks = [['#e2483d', 0], ['#7fbf5a', 1], ['#f7c948', 2], ['#ff8c69', 3], ['#9bc53d', 4], ['#ef8fb5', 5]];
-    for (const [col, i] of toks) {
-      const a = this.t * 0.55 + i * (Math.PI * 2 / 6);
-      const tx = fx + Math.cos(a) * 94, ty = fy - 18 + Math.sin(a) * 58;
-      const sc = 0.78 + 0.3 * (Math.sin(a) * 0.5 + 0.5);
-      c.save(); c.translate(tx, ty); c.scale(sc, sc); c.rotate(Math.sin(a * 2) * 0.5);
-      c.fillStyle = 'rgba(12,12,30,0.72)'; c.beginPath(); c.arc(0, 0, 17, 0, 7); c.fill();
-      c.strokeStyle = 'rgba(255,207,92,0.65)'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 17, 0, 7); c.stroke();
-      c.fillStyle = col;
-      if (i % 3 === 0) { c.beginPath(); c.ellipse(0, 2, 6, 11, 0.6, 0, 7); c.fill();
-        c.fillStyle = '#2f7d46'; c.beginPath(); c.ellipse(5, -8, 5, 3, 0.6, 0, 7); c.fill(); }
-      else if (i % 3 === 1) { c.beginPath(); c.ellipse(0, 0, 11, 6.5, -0.5, 0, 7); c.fill();
-        c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 1.8;
-        c.beginPath(); c.moveTo(-8, 3); c.quadraticCurveTo(0, -3, 8, -4); c.stroke(); }
-      else { c.beginPath(); c.arc(0, 0, 8.5, 0, 7); c.fill();
-        c.fillStyle = 'rgba(255,255,255,0.55)'; c.beginPath(); c.arc(-3, -3, 3, 0, 7); c.fill(); }
-      c.restore();
-    }
-    for (let i = 0; i < 7; i++) { const a = this.t * 0.7 + i * 0.9;
-      c.globalAlpha = 0.16; c.fillStyle = '#e8f2f2';
-      c.beginPath(); c.arc(fx + Math.cos(a) * 86, fy - 6 + Math.sin(a) * 58, 17, 0, 7); c.fill(); }
-    c.globalAlpha = 1;
     c.fillStyle = 'rgba(10,12,30,0.78)'; c.beginPath(); c.roundRect(fx - 62, fy + 96, 124, 30, 15); c.fill();
     c.strokeStyle = 'rgba(255,207,92,0.7)'; c.lineWidth = 1.6; c.beginPath(); c.roundRect(fx - 62, fy + 96, 124, 30, 15); c.stroke();
     c.fillStyle = '#fff3d6'; c.font = '900 17px "Trebuchet MS",sans-serif'; c.textAlign = 'center';
     c.shadowColor = '#ff6d00'; c.shadowBlur = 14;
     c.fillText('WOK HEI', fx, fy + 117);
+    c.restore();
+  }
+  backStalls(c) {
+    c.save(); c.globalAlpha = this.mode === 'battle' ? 0.35 : 0.55;
+    for (const [x, w, col] of [[620, 150, '#7a2a3a'], [800, 170, '#1f5f5a'], [1000, 160, '#6b4a1f'], [1180, 140, '#5a2a4a']]) {
+      c.fillStyle = 'rgba(10,10,28,0.85)'; c.fillRect(x, 560, w, 160);
+      c.fillStyle = col;
+      c.beginPath(); c.moveTo(x - 12, 562); c.lineTo(x + w / 2, 516); c.lineTo(x + w + 12, 562); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(255,196,96,0.5)'; c.fillRect(x + 18, 592, w - 36, 54);
+      c.fillStyle = 'rgba(10,10,28,0.65)';
+      for (let i = 0; i < 4; i++) c.fillRect(x + 26 + i * (w - 52) / 3, 592, 5, 54);
+    }
     c.restore();
   }
   foreground(c) {

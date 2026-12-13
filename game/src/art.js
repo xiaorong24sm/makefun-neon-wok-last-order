@@ -58,8 +58,7 @@ export function icon(name, size = 64) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 80 80" aria-hidden="true"><defs><radialGradient id="iv-${name}" cx="34%" cy="24%" r="82%"><stop offset="0%" stop-color="#fff" stop-opacity=".38"/><stop offset="46%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#2a1408" stop-opacity=".30"/></radialGradient></defs><ellipse cx="40" cy="72" rx="25" ry="5.5" fill="rgba(51,36,26,.28)"/>
 <ellipse cx="40" cy="68" rx="31" ry="7.5" fill="rgba(255,248,234,.55)"/>
 <ellipse cx="40" cy="67" rx="31" ry="7.5" fill="none" stroke="rgba(138,109,75,.45)" stroke-width="1.6"/>
-<circle cx="18" cy="62" r="2.2" fill="#58b368"/><circle cx="63" cy="60" r="2.2" fill="#d93a2b"/>
-<circle cx="58" cy="66" r="1.8" fill="#f7c948"/><circle cx="23" cy="67" r="1.8" fill="#f7c948"/><g style="filter:drop-shadow(0 3px 3px rgba(51,36,26,.35))">${P[name] || P.star}</g><rect x="4" y="4" width="72" height="70" rx="18" fill="url(#iv-${name})" pointer-events="none"/><ellipse cx="28" cy="20" rx="16" ry="8" fill="rgba(255,255,255,.24)" transform="rotate(-24 28 20)"/></svg>`;
+<g style="filter:drop-shadow(0 3px 3px rgba(51,36,26,.35))">${P[name] || P.star}</g><rect x="4" y="4" width="72" height="70" rx="18" fill="url(#iv-${name})" pointer-events="none"/><ellipse cx="28" cy="20" rx="16" ry="8" fill="rgba(255,255,255,.24)" transform="rotate(-24 28 20)"/></svg>`;
 }
 export function guestArt(g, size = 108, mood = 'calm') {
   const face = mood === 'happy'
@@ -81,7 +80,7 @@ export function guestArt(g, size = 108, mood = 'calm') {
   }[g.acc] || '';
   const drunk = g.id === 'drunk' ? '<ellipse cx="38" cy="66" rx="9" ry="6" fill="rgba(255,110,90,.65)"/><ellipse cx="82" cy="66" rx="9" ry="6" fill="rgba(255,110,90,.65)"/>' : '';
   const royal = (g.id === 'king' || g.id === 'queen')
-    ? '<path d="M92 104l14-34" stroke="#c99327" stroke-width="5" stroke-linecap="round"/><circle cx="108" cy="64" r="8" fill="#ffcf5c"/><circle cx="108" cy="64" r="3.4" fill="#d93a2b"/><path d="M30 98c10 8 50 8 60 0l-4 12c-16 6-36 6-52 0z" fill="rgba(255,207,92,.85)"/>'
+    ? '<path d="M42 92l18 22 18-22" stroke="#ffcf5c" stroke-width="5" fill="none"/><path d="M34 122h52" stroke="#ffcf5c" stroke-width="4"/><path d="M92 104l14-34" stroke="#c99327" stroke-width="5" stroke-linecap="round"/><circle cx="108" cy="64" r="8" fill="#ffcf5c"/><circle cx="108" cy="64" r="3.4" fill="#d93a2b"/><path d="M30 98c10 8 50 8 60 0l-4 12c-16 6-36 6-52 0z" fill="rgba(255,207,92,.85)"/>'
     : '';
   const uid = (g.id || 'guest') + '-' + mood;
   return `<svg width="${size}" height="${size * 1.08}" viewBox="0 0 120 130" aria-hidden="true">

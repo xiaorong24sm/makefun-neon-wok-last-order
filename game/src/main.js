@@ -51,7 +51,7 @@ function cardHTML(inst, cls = '', attrs = '') {
   return `<div class="card ${c.rarity}${up ? ' up' : ''} ${cls}" ${attrs} title="${esc(c.text)}">
     <div class="cost">${c.cost}</div>
     <div class="role" style="background:${ROLE_COLOR[c.role]}">${ROLE_LABEL[c.role]}</div>
-    <div class="art" style="background:linear-gradient(160deg, ${c.color}33, ${c.color}88)">${icon(c.icon, 92)}</div>
+    <div class="art" style="background:radial-gradient(90px 60px at 50% 30%, #fff8ea, transparent 72%),linear-gradient(160deg, ${c.color}66, ${c.color}cc)">${icon(c.icon, 92)}</div>
     <h4>${esc(c.name)}${up ? ' +' : ''}</h4>
     <div class="feed">FEED ${feedOf(inst, run)}${c.flavors.length ? ' - ' + c.flavors.join(' / ') : ''}</div>
     <p>${esc(c.text)}</p><div class="flavs">${flavs}</div></div>`;
@@ -124,7 +124,7 @@ function mapHTML() {
       const t = run.map[n.layer + 1].find(m => m.id === id), [tx, ty] = pos(t);
       const live = run.node === n.id || (run.layer === -1 && n.layer === 0);
       paths += `<path d="M${x} ${y} C ${x + 34} ${y}, ${tx - 34} ${ty}, ${tx} ${ty}" fill="none"
-        stroke="${live ? 'rgba(255,207,92,.95)' : 'rgba(255,255,255,.42)'}" stroke-width="${live ? 4.5 : 3}" stroke-dasharray="${live ? '0' : '6 7'}"/>`;
+        stroke="${live ? 'rgba(255,207,92,.95)' : 'rgba(255,233,176,.62)'}" stroke-width="${live ? 4.5 : 3}" stroke-dasharray="${live ? '0' : '6 7'}"/>`;
     }
   }
   const avail = availableNodes();
@@ -133,7 +133,8 @@ function mapHTML() {
     const cls = ['mapnode', n.type === 'boss' ? 'boss' : '', avail.includes(n.id) ? 'avail' : '',
       n.layer < run.layer || (n.layer === run.layer && run.node !== n.id) ? 'done' : '',
       run.node === n.id ? 'here' : ''].join(' ');
-    nodes += `<div class="${cls}" style="left:${x}px;top:${y}px" ${avail.includes(n.id) ? `data-node="${n.id}"` : ''}
+    const NC={battle:'#8a3b2e',elite:'#8a6d1f',shop:'#1f6f66',rest:'#3d4a8a',event:'#6b4f8a',boss:'#8a1f2d'};
+    nodes += `<div class="${cls}" style="left:${x}px;top:${y}px;background:radial-gradient(circle at 35% 28%, ${NC[n.type]}cc, #241f47 78%)" ${avail.includes(n.id) ? `data-node="${n.id}"` : ''}
       title="${label}">${icon(ic, n.type === 'boss' ? 62 : 42)}<small>${n.type === 'boss' ? 'KING OF THE NIGHT MARKET' : label}</small></div>`;
   }
   const acts = [[2, 'ACT I - LANTERN LANE'], [7, 'ACT II - SMOKE ALLEY'], [12, 'ACT III - THE LAST STRETCH']]
@@ -159,7 +160,7 @@ function guestHTML(g, i) {
   const mood = g.gone ? 'calm' : pct >= 75 ? 'happy' : g.pat <= 4 ? 'angry' : pct < 35 ? 'hungry' : 'calm';
   return `<div class="guest ${i === target ? 'target' : ''} ${g.gone ? 'gone' : ''} ${g.fedThisTurn ? 'fed' : ''}" data-guest="${i}">
     <div class="intent"><b>${intent[0]}</b><span class="sub">${intent[1]}</span><span class="patpill ${g.pat <= 4 ? 'low' : ''}">PATIENCE ${Math.max(0, g.pat)}</span></div>
-    <div class="gcard">${guestArt({ ...meta, id: g.id }, (g.id === 'king' || g.id === 'queen') ? 158 : 138, mood)}
+    <div class="gcard">${guestArt({ ...meta, id: g.id }, (g.id === 'king' || g.id === 'queen') ? 192 : 164, mood)}
       <h4>${esc(g.name)}</h4><div class="title">${esc(g.course || g.title)}</div>
       <div class="bowlbar"><i style="width:${pct}%"></i><span>APPETITE ${g.fed} / ${g.app}</span></div>
       <div class="patrow"><span style="color:#8fe3d8">Intent fires at turn end</span>
@@ -176,7 +177,7 @@ function battleHTML() {
     const inst = b.wok[i];
     if (!inst) return `<div class="slot">${slotLabels[i]}<br><span style="opacity:.65">empty</span></div>`;
     const c = cardOf(inst);
-    return `<div class="slot filled" data-wok="${i}" title="Click to take it back">${icon(c.icon, 42)}
+    return `<div class="slot filled" data-wok="${i}" title="Click to take it back">${icon(c.icon, 50)}
       <div class="sname">${esc(c.name)}</div><div class="sfeed">FEED ${feedOf(inst, run)}</div></div>`;
   }).join('');
   const heatCols = ['#42a5f5', '#42a5f5', '#ffb300', '#fb8c00', '#ff6d00', '#ff3d00', '#d50000', '#4a148c', '#212121'];
@@ -185,7 +186,7 @@ function battleHTML() {
     : b.heat >= 3 ? 'FIERCE x1.25' : 'GENTLE x1.0';
   const hand = b.hand.map((inst, i) => {
     const c = cardOf(inst), playable = c.cost <= b.energy && b.wok.length < 3;
-    const rot = (i - (b.hand.length - 1) / 2) * 4.5, lift = Math.abs(i - (b.hand.length - 1) / 2) * 7;
+    const rot = (i - (b.hand.length - 1) / 2) * 2.6, lift = Math.abs(i - (b.hand.length - 1) / 2) * 5;
     return cardHTML(inst, playable ? 'playable' : 'dim',
       `data-hand="${i}" style="transform:rotate(${rot}deg) translateY(${lift}px)"`);
   }).join('');
@@ -293,9 +294,9 @@ function eventHTML() {
 function overHTML() {
   const won = run.won, s = run.stats;
   const stars = won ? (run.rep >= 16 ? 3 : run.rep >= 8 ? 2 : 1) : 0;
-  return `<div class="screen"><div class="centercol" style="justify-content:flex-start;padding-top:58px">
-    <div style="display:flex;align-items:center;gap:18px">${won ? guestArt({ ...GUEST.king, id: 'king' }, 106, 'happy') : ''}<div style="font-size:52px;line-height:1;color:#ffcf5c;text-shadow:0 0 30px rgba(255,184,77,.9)">${won ? '&#9733;'.repeat(stars) + '<span style="opacity:.3">' + '&#9733;'.repeat(3 - stars) + '</span>' : '&#9734;'}</div></div>
-    <h2 class="screentitle" style="font-size:58px">${won ? 'LEGENDARY LAST ORDER' : 'THE LANTERNS GO OUT'}</h2>
+  return `<div class="screen"><div class="centercol" style="justify-content:flex-start;padding-top:44px">
+    <div style="display:flex;align-items:center;gap:18px">${won ? guestArt({ ...GUEST.king, id: 'king' }, 132, 'happy') : ''}<div style="font-size:64px;line-height:1;color:#ffcf5c;text-shadow:0 0 30px rgba(255,184,77,.9)">${won ? '&#9733;'.repeat(stars) + '<span style="opacity:.3">' + '&#9733;'.repeat(3 - stars) + '</span>' : '&#9734;'}</div></div>
+    <h2 class="screentitle" style="font-size:54px">${won ? 'LEGENDARY LAST ORDER' : 'THE LANTERNS GO OUT'}</h2>
     <p class="screensub" style="max-width:760px">${won
       ? 'The King of the Night Market sets down his chopsticks, closes his eyes, and smiles. Your stall becomes the story every night market tells.'
       : 'The lane goes quiet, the wok cools. But tomorrow night, the lanterns light again - and so do you.'}</p>
