@@ -6,7 +6,7 @@ export class AudioEngine {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
-    this.master = this.ctx.createGain(); this.master.gain.value = 0.55;
+    this.master = this.ctx.createGain(); this.master.gain.value = this.muted ? 0 : 0.55;
     this.master.connect(this.ctx.destination);
     this.startMusic();
   }

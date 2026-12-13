@@ -55,7 +55,7 @@ const P = {
   battle:'<path d="M10 34h60c-3 20-16 30-30 30S13 54 10 34z" fill="#f6efe0"/><ellipse cx="40" cy="34" rx="30" ry="7" fill="#e8a34d"/><path d="M30 22c0-6 6-6 6-12M46 22c0-6 6-6 6-12" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>',
 };
 export function icon(name, size = 64) {
-  return `<svg width="${size}" height="${size}" viewBox="0 0 80 80" aria-hidden="true"><defs><radialGradient id="iv-${name}" cx="34%" cy="24%" r="82%"><stop offset="0%" stop-color="#fff" stop-opacity=".38"/><stop offset="46%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#2a1408" stop-opacity=".30"/></radialGradient></defs><ellipse cx="40" cy="72" rx="25" ry="5.5" fill="rgba(51,36,26,.28)"/>
+  return `<svg width="${size}" height="${size}" viewBox="0 0 80 80" aria-hidden="true"><defs><radialGradient id="iv-${name}" cx="34%" cy="24%" r="82%"><stop offset="0%" stop-color="#fff" stop-opacity=".38"/><stop offset="46%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#2a1408" stop-opacity=".30"/></radialGradient></defs><ellipse cx="45" cy="72" rx="25" ry="5.5" fill="rgba(51,36,26,.28)"/>
 <ellipse cx="40" cy="68" rx="31" ry="7.5" fill="rgba(255,248,234,.55)"/>
 <ellipse cx="40" cy="67" rx="31" ry="7.5" fill="none" stroke="rgba(138,109,75,.45)" stroke-width="1.6"/>
 <g style="filter:drop-shadow(0 3px 3px rgba(51,36,26,.35))">${P[name] || P.star}</g><rect x="4" y="4" width="72" height="70" rx="18" fill="url(#iv-${name})" pointer-events="none"/><ellipse cx="28" cy="20" rx="16" ry="8" fill="rgba(255,255,255,.24)" transform="rotate(-24 28 20)"/></svg>`;
@@ -112,8 +112,8 @@ export function guestArt(g, size = 108, mood = 'calm') {
     <path d="M38 46q9-5 17-1M65 45q8-4 17 1" stroke="rgba(38,34,46,.75)" stroke-width="3.2" fill="none" stroke-linecap="round"/>
     <path d="M60 58q3 6-1 9" stroke="rgba(120,70,40,.65)" stroke-width="2.6" fill="none" stroke-linecap="round"/>
     <path d="M34 104c4 8 4 17 1 26M86 104c-4 8-4 17-1 26" stroke="rgba(0,0,0,.20)" stroke-width="3" fill="none" stroke-linecap="round"/>
-    <path d="M88 34a34 34 0 0 1 5 34" stroke="rgba(255,184,77,.85)" stroke-width="3.4" fill="none" stroke-linecap="round"/>
-    <path d="M31 36a34 34 0 0 0-4 30" stroke="rgba(140,200,255,.55)" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    <path d="M31 34a34 34 0 0 0-5 36" stroke="rgba(255,184,77,.9)" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+    <path d="M89 36a34 34 0 0 1 4 30" stroke="rgba(140,200,255,.4)" stroke-width="2.4" fill="none" stroke-linecap="round"/>
     <ellipse cx="60" cy="88" rx="17" ry="6" fill="rgba(120,60,30,.22)"/>
     ${face}
     ${drunk}${royal}${acc}</svg>`;

@@ -89,7 +89,7 @@ export function dishPreview(wok, heat, guest, run) {
     if (liked.length) { tasteMul *= 1 + 0.22 * liked.length; notes.push('Loves ' + liked.join(' + ')); }
     const hated = guest.hates.filter(f => flavors.has(f));
     const pierce = cards.some(c => c.fx.pierce);
-    if (hated.length && !pierce) { tasteMul *= 0.4; notes.push('HATES ' + hated.join(' + ') + '!'); }
+    if (hated.length && !pierce) { tasteMul *= 0.4; notes.push(guest.hiddenHates ? 'HATES ???!' : 'HATES ' + hated.join(' + ') + '!'); }
     if (hated.length && pierce) notes.push('Dislike ignored');
   }
   let boost = 1;
@@ -102,7 +102,8 @@ export function dishPreview(wok, heat, guest, run) {
     if (flavors.has(f)) for (const c of cards) if (c.fx[f + 'Boost']) boost *= 1 + c.fx[f + 'Boost'];
   if (flavors.has('sour') && run.relics.includes('picklecrock')) boost *= 1.3;
   if (flavors.has('fresh') && run.relics.includes('dawncrate')) boost *= 1.3;
-  const recipe = RECIPES.find(r => r.need.every(id => wok.some(w => baseId(w) === id)));
+  const recipe = RECIPES.filter(r => r.need.every(id => wok.some(w => baseId(w) === id)))
+    .sort((a, b) => b.bonus - a.bonus)[0] || null;
   const recipeBonus = recipe ? recipe.bonus * (run.relics.includes('secretsauce') ? 2 : 1) : 0;
   const value = Math.max(1, Math.round(base * chainMul * heatMul * tasteMul * boost) + recipeBonus);
   return { value, base, links, chainMul, heatMul, heatName, tasteMul, flavors: [...flavors],
@@ -132,7 +133,7 @@ export function startBattle(run, nodeType, rng) {
     guests = rng.shuffle([...pool]).slice(0, n).map(g => makeGuest(g.id, run, rng, act));
   }
   const b = { type: nodeType, guests, draw: rng.shuffle([...run.deck]), hand: [], discard: [],
-    wok: [], energy: 0, maxEnergy: 3 + (run.relics.includes('wokclock') ? 1 : 0), heat: 1,
+    wok: [], wokMeta: [], energy: 0, maxEnergy: 3 + (run.relics.includes('wokclock') ? 1 : 0), heat: 1,
     turn: 0, servedThisBattle: 0, basePlayed: false, log: [], done: false, target: 0 };
   drawCards(run, b, 5 + (run.relics.includes('foldtable') ? 1 : 0));
   b.energy = b.maxEnergy;
@@ -144,48 +145,90 @@ function makeGuest(id, run, rng, act) {
   const scale = [0, 1.85, 2.45, 3.0][act] * (run.relics.includes('wokclock') ? 1.1 : 1)
     * (run.relics.includes('stools') ? 0.92 : 1) * (1 + 0.18 * (run.endlessNight || 0));
   const boss = id === 'king';
-  return { id, name: g.name, title: g.title, app: Math.round((boss ? BOSS_PHASES[0].app : g.app) * (boss ? 1 : scale)),
+  const bossScale = (run.relics.includes('wokclock') ? 1.1 : 1) * (run.relics.includes('stools') ? 0.92 : 1)
+    * (1 + 0.18 * (run.endlessNight || 0));
+  return { id, name: g.name, title: g.title, bossScale,
+    app: Math.round((boss ? BOSS_PHASES[0].app : g.app) * (boss ? bossScale : scale)),
     fed: 0, pat: Math.max(5, g.pat - (act - 1) - (run.endlessNight || 0) + (run.relics.includes('neonsign') ? 3 : 0) + (run.relics.includes('stools') ? 2 : 0)),
     likes: boss ? [...BOSS_PHASES[0].likes] : [...g.likes], hates: boss ? [...BOSS_PHASES[0].hates] : [...g.hates],
     hiddenHates: id === 'inspector', dmg: g.dmg + 2, gold: g.gold, phase: 0, course: boss ? BOSS_PHASES[0].course : null,
     intent: g.intents[0], intentIdx: 0, gone: false, happy: false, fedThisTurn: false };
 }
+export const HAND_CAP = 10;
 export function drawCards(run, b, n) {
-  for (let i = 0; i < n; i++) {
+  const drawn = [];
+  for (let i = 0; i < n && b.hand.length < HAND_CAP; i++) {
     if (!b.draw.length) { if (!b.discard.length) break; b.draw = shuffleInPlace(b.discard.splice(0), run); }
-    b.hand.push(b.draw.pop());
+    const inst = b.draw.pop(); b.hand.push(inst); drawn.push(inst);
   }
+  return drawn;
 }
 function shuffleInPlace(a, run) { const r = rngOf(run); r.shuffle(a); syncRng(run, r); return a; }
 
 // Play hand[index] into the wok. Returns event list for UI juice/sound.
+// Every effect is recorded in wokMeta so unplayCard can reverse it exactly:
+// taking a card back must never mint cards, energy, patience or heat.
 export function playCard(run, b, index) {
-  const inst = b.hand[index]; if (!inst || b.wok.length >= 3) return null;
+  const inst = b.hand[index]; if (!inst || b.wok.length >= 3 || b.done || run.over) return null;
   const c = cardOf(inst);
   if (c.cost > b.energy) return null;
   b.energy -= c.cost; b.hand.splice(index, 1); b.wok.push(inst);
+  const heatBefore = b.heat;
   b.heat = Math.max(0, Math.min(9, b.heat + 1 + (c.fx.heat || 0)));
+  const meta = { heatDelta: b.heat - heatBefore, energyGain: c.fx.energy || 0,
+    patienceGain: c.fx.patience || 0, drawn: [], wasBasePlayed: b.basePlayed, walkouts: [] };
+  (b.wokMeta = b.wokMeta || []).push(meta);
   const ev = [{ t: 'play', card: inst }];
   // every card played, every guest's patience ticks down: the clock is your own hand
   for (const g of b.guests) if (!g.gone) g.pat -= 1;
-  if (c.fx.draw) { drawCards(run, b, c.fx.draw); ev.push({ t: 'draw', n: c.fx.draw }); }
+  if (c.fx.draw) { meta.drawn.push(...drawCards(run, b, c.fx.draw)); ev.push({ t: 'draw', n: c.fx.draw }); }
   if (c.fx.energy) { b.energy += c.fx.energy; ev.push({ t: 'energy', n: c.fx.energy }); }
   if (c.fx.patience) for (const g of b.guests) if (!g.gone) g.pat += c.fx.patience;
   if (c.role === 'base' && !b.basePlayed) { b.basePlayed = true;
-    if (run.relics.includes('cleaver')) drawCards(run, b, 1); }
-  ev.push(...checkWalkouts(run, b));
+    if (run.relics.includes('cleaver')) meta.drawn.push(...drawCards(run, b, 1)); }
+  const wo = checkWalkouts(run, b);
+  meta.walkouts = wo.filter(e => e.t === 'walkout').map(e => ({ guest: e.guest, dmg: e.dmg }));
+  ev.push(...wo);
   return ev;
 }
 export function unplayCard(run, b, wokIndex) {
-  const inst = b.wok[wokIndex]; if (!inst) return false;
-  b.wok.splice(wokIndex, 1); b.hand.push(inst);
-  b.energy += cardOf(inst).cost; b.heat = Math.max(0, b.heat - 1);
-  for (const g of b.guests) if (!g.gone) g.pat += 1;
-  return true;
+  const inst = b.wok[wokIndex]; if (!inst || b.done || run.over) return false;
+  const meta = (b.wokMeta || [])[wokIndex] || null;
+  // Cards this card drew that were themselves played must come back first,
+  // otherwise their effects would survive the reversal.
+  if (meta) for (const d of [...meta.drawn].reverse()) {
+    const inHand = b.hand.includes(d);
+    const wi = b.wok.findIndex((w, i) => i !== wokIndex && w === d);
+    if (!inHand && wi >= 0) { unplayCard(run, b, wi); wokIndex = b.wok.indexOf(inst); }
+  }
+  b.wok.splice(wokIndex, 1);
+  if (b.wokMeta) b.wokMeta.splice(wokIndex, 1);
+  b.hand.push(inst);
+  b.energy += cardOf(inst).cost - (meta ? meta.energyGain : 0);
+  b.heat = Math.max(0, Math.min(9, b.heat - (meta ? meta.heatDelta : 1)));
+  for (const g of b.guests) if (!g.gone) g.pat += 1 - (meta ? meta.patienceGain : 0);
+  if (meta) {
+    // return drawn cards to the top of the draw pile, wherever they ended up
+    for (const d of [...meta.drawn].reverse()) {
+      let i = b.hand.slice(0, -1).lastIndexOf(d); // last slot is the card just taken back
+      if (i >= 0) b.hand.splice(i, 1);
+      else { i = b.discard.lastIndexOf(d); if (i >= 0) b.discard.splice(i, 1); else continue; }
+      b.draw.push(d);
+    }
+    // a walkout caused by this very card is undone with it (misclick insurance)
+    for (const w of meta.walkouts) {
+      const g = b.guests[w.guest];
+      if (g && g.gone && !g.happy) { g.gone = false; g.pat += 1 - meta.patienceGain;
+        run.rep = Math.min(run.maxRep, run.rep + w.dmg); run.stats.walkouts--; }
+    }
+    b.basePlayed = meta.wasBasePlayed || b.wok.some(w => cardOf(w).role === 'base');
+  }
+  const ev = checkWalkouts(run, b);
+  return ev.length ? ev : true;
 }
 export function serveDish(run, b, guestIdx) {
   const g = b.guests[guestIdx]; const dishSize = b.wok.length;
-  if (!g || g.gone || !b.wok.length) return null;
+  if (!g || g.gone || !b.wok.length || b.done || run.over) return null;
   const p = dishPreview(b.wok, b.heat, g, run);
   const ev = [{ t: 'serve', guest: guestIdx, value: p.value, name: p.name, recipe: p.recipe,
     chainMul: p.chainMul, heatName: p.heatName, links: p.links }];
@@ -198,28 +241,29 @@ export function serveDish(run, b, guestIdx) {
     const c = cardOf(w);
     if (c.fx.rep) { run.rep = Math.min(run.maxRep, run.rep + c.fx.rep); ev.push({ t: 'rep', n: c.fx.rep }); }
     if (c.fx.gold) { gainGold(run, c.fx.gold); ev.push({ t: 'gold', n: c.fx.gold }); }
-    if (c.fx.goldFierce && p.heatMul >= 1.4) { gainGold(run, c.fx.goldFierce); ev.push({ t: 'gold', n: c.fx.goldFierce }); }
+    if (c.fx.goldFierce && p.heatMul >= 1.25) { gainGold(run, c.fx.goldFierce); ev.push({ t: 'gold', n: c.fx.goldFierce }); }
   }
   if (p.flavors.includes('sweet') && run.relics.includes('plumtea'))
     { run.rep = Math.min(run.maxRep, run.rep + 1); ev.push({ t: 'rep', n: 1 }); }
   if (p.recipe && !run.recipesFound.includes(p.recipe)) run.recipesFound.push(p.recipe);
-  b.discard.push(...b.wok); b.wok = []; b.heat = Math.max(0, b.heat - 3); b.servedThisBattle++;
+  b.discard.push(...b.wok); b.wok = []; b.wokMeta = []; b.heat = Math.max(0, b.heat - 3); b.servedThisBattle++;
   run.stats.served++;
   if (run.relics.includes('tipjar')) { gainGold(run, 4); ev.push({ t: 'gold', n: 4 }); }
-  g.serves = (g.serves || 0) + 1; g.pat += Math.max(1, 4 - g.serves) + (run.relics.includes('teapot') ? 2 : 0) // diminishing patience back: no stall loop; g.fedThisTurn = true;
+  g.serves = (g.serves || 0) + 1;
+  if (!g.gone) g.pat += Math.max(1, 4 - g.serves) + (run.relics.includes('teapot') ? 2 : 0); // diminishing patience back: no stall loop
   ev.push(...checkWalkouts(run, b));
   checkBattleDone(run, b, ev);
   return ev;
 }
 function feedGuest(run, b, g, value, ev, splash = false) {
   if (g.gone) return;
-  g.fed += value;
+  g.fed += value; g.fedThisTurn = true;
   ev.push({ t: splash ? 'splash' : 'feed', guest: b.guests.indexOf(g), value });
   if (g.fed >= g.app) {
     const overflow = g.fed - g.app;
     if (g.id === 'king' && g.phase < 2) {
       g.phase++; const ph = BOSS_PHASES[g.phase];
-      g.app = ph.app; g.fed = 0; g.likes = [...ph.likes]; g.hates = [...ph.hates];
+      g.app = Math.round(ph.app * (g.bossScale || 1)); g.fed = 0; g.likes = [...ph.likes]; g.hates = [...ph.hates];
       g.course = ph.course; g.pat += 6;
       ev.push({ t: 'phase', phase: g.phase, course: ph.course });
       gainGold(run, 30); return;
@@ -229,6 +273,7 @@ function feedGuest(run, b, g, value, ev, splash = false) {
     const tip = Math.round(g.gold * (overflow >= perfectAt ? 1.5 : 1) * (run.relics.includes('qrstand') ? 1.4 : 1));
     gainGold(run, tip);
     ev.push({ t: 'happy', guest: b.guests.indexOf(g), gold: tip, perfect: overflow >= perfectAt });
+    if (g.intent === 'tip' && !g.tipPaid) { g.tipPaid = true; gainGold(run, 10); ev.push({ t: 'gold', n: 10 }); }
     if (overflow >= perfectAt) { run.stats.perfect++;
       if (run.relics.includes('lanterns')) run.rep = Math.min(run.maxRep, run.rep + 2); }
   }
@@ -261,12 +306,16 @@ export const INTENT_TEXT = {
   hungry: ['HUNGRY', 'Appetite +6 at turn end'],
   picky: ['PICKY', 'Gains a dislike at turn end'],
   tip: ['GENEROUS', '+10 gold if fed this turn'],
-  heckle: ['HECKLING', 'Throws junk into your discard'],
+  heckle: ['HECKLING', 'Tosses a scallion into your wash basin'],
 };
 export function endTurn(run, b) {
   const ev = [];
+  if (b.done || run.over) return ev;
   for (const g of b.guests) {
-    if (g.gone) continue;
+    if (g.gone) { // a guest fed full this turn still leaves the generous tip
+      if (g.happy && g.intent === 'tip' && g.fedThisTurn && !g.tipPaid) { gainGold(run, 10); ev.push({ t: 'gold', n: 10 }); }
+      g.fedThisTurn = false; continue;
+    }
     const it = g.intent;
     if (it === 'rush') g.pat -= 3;
     else if (it === 'impatient') g.pat -= 2;
