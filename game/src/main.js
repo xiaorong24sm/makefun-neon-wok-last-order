@@ -1,7 +1,7 @@
 // Neon Wok: Last Order - UI flow. Engine in engine.js, scene in scene.js, art in art.js.
 import { CARD, GUEST, RELIC, EVENTS, FLAVOR_COLOR } from './data.js';
 import { newRun, startBattle, playCard, unplayCard, serveDish, endTurn, dishPreview,
-  cardChoices, relicChoice, shopStock, rngOf, syncRng, cardOf, feedOf, baseId, isUp, INTENT_TEXT, actOf,
+  cardChoices, relicChoice, shopStock, rngOf, syncRng, cardOf, feedOf, baseId, isUp, INTENT_TEXT, actOf, gainGold,
   MODES, dailySeed, genMap } from './engine.js';
 import { Scene } from './scene.js';
 import { AudioEngine } from './audio.js';
@@ -14,9 +14,10 @@ const audio = new AudioEngine();
 const params = new URLSearchParams(location.search);
 const SHOT = params.get('shot');
 let run = null, battle = null, screen = 'title', target = 0, pending = null;
-let muted = false, reduceShake = false, toastMsg = '';
+let muted = false, reduceShake = false, toastMsg = '', resolving = false;
 
 function fit() {
+  scene.resize();
   const s = Math.min(innerWidth / 1280, innerHeight / 720);
   $('#stage').style.transform = `scale(${s})`;
 }
@@ -32,10 +33,13 @@ let lastT = performance.now();
 
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function save() {
-  if (run && !SHOT) try { localStorage.setItem('neon-wok-save', JSON.stringify({ run, screen: screen === 'battle' ? (run.mode === 'bossrush' ? 'bossrush' : 'map') : screen })); } catch (e) {}
+  if (run && !SHOT && !run.over && screen !== 'title' && screen !== 'over' && !(battle && battle.done))
+    try { localStorage.setItem('neon-wok-save', JSON.stringify({ run, screen, battle, pending, target })); } catch (e) {}
 }
 function loadSave() {
-  try { const s = JSON.parse(localStorage.getItem('neon-wok-save')); return s && s.run && !s.run.over ? s : null; }
+  try { const s = JSON.parse(localStorage.getItem('neon-wok-save'));
+    return s && s.run && !s.run.over && Array.isArray(s.run.deck) && Array.isArray(s.run.relics)
+      && Array.isArray(s.run.map) && s.run.map.length === 15 ? s : null; }
   catch (e) { return null; }
 }
 function toast(msg) { toastMsg = msg; render(); setTimeout(() => { if (toastMsg === msg) { toastMsg = ''; render(); } }, 2400); }
@@ -58,12 +62,14 @@ function cardHTML(inst, cls = '', attrs = '') {
 }
 function topbarHTML() {
   if (!run) return '';
-  const relics = run.relics.map(id => `<div class="relicchip" title="${esc(RELIC[id].name)}: ${esc(RELIC[id].text)}">${icon(RELIC[id].icon, 27)}</div>`).join('');
+  const shownRelics = run.relics.slice(0, 9);
+  const relics = shownRelics.map(id => `<div class="relicchip" title="${esc(RELIC[id].name)}: ${esc(RELIC[id].text)}">${icon(RELIC[id].icon, 27)}</div>`).join('')
+    + (run.relics.length > 9 ? `<div class="relicchip" title="${esc(run.relics.slice(9).map(id => RELIC[id].name).join(' - '))}" style="font-weight:900;font-size:13px">+${run.relics.length - 9}</div>` : '');
   return `<div id="topbar">
     <div id="logo">NEON <span>WOK</span></div>
-    <div class="stat" title="Reputation: your life. Walkouts and bad reviews cost it.">&#9733; ${run.rep}<small>REP</small></div>
-    <div class="stat" title="Gold: spend it at supply shops.">&#9679; ${run.gold}<small>GOLD</small></div>
-    <div class="stat" title="Your deck">${run.deck.length}<small>CARDS</small></div>
+    <div class="stat" title="Reputation: your life. Walkouts and bad reviews cost it.">&#9733; ${num('rep', run.rep)}<small>REP</small></div>
+    <div class="stat" title="Gold: spend it at supply shops.">&#9679; ${num('gold', run.gold)}<small>GOLD</small></div>
+    <div class="stat" title="Your deck">${num('deck', run.deck.length)}<small>CARDS</small></div>
     <div class="stat"><small>${(MODES[run.mode] || MODES.classic).name}${run.mode === 'endless' && run.endlessNight ? ' - NIGHT ' + (run.endlessNight + 1) : ''}${run.mode === 'bossrush' ? ' - BOSS ' + Math.min(4, run.bossIndex + 1) + ' / 4' : ''}</small></div>
     <div class="stat" style="font-size:19px">${run.layer < 0 ? 'TONIGHT' : 'ACT ' + (run.layer < 5 ? 1 : run.layer < 10 ? 2 : 3) + ' - FLOOR ' + (run.layer + 1) + '/15'}</div>
     <div id="relicbar">${relics}</div>
@@ -79,8 +85,45 @@ function topbarHTML() {
 function render() {
   const screens = { title: titleHTML, map: mapHTML, battle: battleHTML, reward: rewardHTML,
     shop: shopHTML, rest: restHTML, event: eventHTML, over: overHTML };
-  ui.innerHTML = (screen === 'title' ? '' : topbarHTML()) + (screens[screen] || titleHTML)();
-  bind();
+  const ov = $('#overlay');
+  ui.innerHTML = (screen === 'title' ? '' : topbarHTML()) + (screens[screen] || titleHTML)()
+    + (ov ? ov.outerHTML : '');
+  bind(); animateNums(); save();
+}
+// Eased number tweens: values glide instead of snapping after each action.
+// First sight of a key renders exact (screenshots, fresh screens).
+const shownNums = new Map(), shownBars = new Map(), numAnims = new Map();
+function animateNums() {
+  ui.querySelectorAll('[data-num]').forEach(el => {
+    const key = el.dataset.num, to = Number(el.dataset.val);
+    if (!shownNums.has(key)) { shownNums.set(key, to); el.textContent = to; return; }
+    const from = shownNums.get(key);
+    if (from === to) { el.textContent = to; return; }
+    cancelAnimationFrame(numAnims.get(key));
+    const t0 = performance.now(), dur = 480;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      const v = from + (to - from) * e;
+      shownNums.set(key, v);
+      const cur = ui.querySelector(`[data-num="${key}"]`);
+      if (cur) cur.textContent = Math.round(v);
+      if (k < 1) numAnims.set(key, requestAnimationFrame(step));
+      else shownNums.set(key, to);
+    };
+    numAnims.set(key, requestAnimationFrame(step));
+  });
+  ui.querySelectorAll('[data-bar]').forEach(el => {
+    const key = el.dataset.bar, to = Number(el.dataset.val);
+    if (!shownBars.has(key)) { shownBars.set(key, to); el.style.width = to + '%'; return; }
+    el.style.width = shownBars.get(key) + '%';
+    requestAnimationFrame(() => { el.style.width = to + '%'; shownBars.set(key, to); });
+  });
+}
+const num = (key, val) => `<span data-num="${key}" data-val="${val}">${val}</span>`;
+function clearBattleNums() {
+  for (const k of [...shownNums.keys()])
+    if (/^(app\d+|serve|remain|heat|energy)$/.test(k)) shownNums.delete(k);
+  shownBars.clear();
 }
 function titleHTML() {
   const saved = loadSave();
@@ -158,11 +201,11 @@ function guestHTML(g, i) {
   const tastes = `<span class="like">Loves ${g.likes.join(' + ') || 'anything'}</span>` +
     (g.hates.length ? ` - <span class="hate">${g.hiddenHates ? 'Hates ???' : 'Hates ' + g.hates.join(' + ')}</span>` : '');
   const mood = g.gone ? 'calm' : pct >= 75 ? 'happy' : g.pat <= 4 ? 'angry' : pct < 35 ? 'hungry' : 'calm';
-  return `<div class="guest ${i === target ? 'target' : ''} ${g.gone ? 'gone' : ''} ${g.fedThisTurn ? 'fed' : ''}" data-guest="${i}">
+  return `<div class="guest ${i === target ? 'target' : ''} ${g.gone ? 'gone' : ''}" data-guest="${i}">
     <div class="intent"><b>${intent[0]}</b><span class="sub">${intent[1]}</span><span class="patpill ${g.pat <= 4 ? 'low' : ''}">PATIENCE ${Math.max(0, g.pat)}</span></div>
     <div class="gcard">${guestArt({ ...meta, id: g.id }, (g.id === 'king' || g.id === 'queen') ? 192 : 164, mood)}
       <h4>${esc(g.name)}</h4><div class="title">${esc(g.course || g.title)}</div>
-      <div class="bowlbar"><i style="width:${pct}%"></i><span>APPETITE ${g.fed} / ${g.app}</span></div>
+      <div class="bowlbar"><i data-bar="app${i}" data-val="${pct.toFixed(1)}" style="width:${pct}%"></i><span>APPETITE ${num('app' + i, g.fed)} / ${g.app}</span></div>
       <div class="patrow"><span style="color:#8fe3d8">Intent fires at turn end</span>
       <span style="color:#ff9a8a" title="Reputation lost if they walk out">-${g.dmg} REP if they walk</span></div>
       <div class="tastes">${tastes}</div>
@@ -170,6 +213,10 @@ function guestHTML(g, i) {
 }
 function battleHTML() {
   const b = battle;
+  if (!b.guests[target] || b.guests[target].gone) {
+    const alive = b.guests.findIndex(g => !g.gone);
+    if (alive >= 0) target = alive;
+  }
   const tgt = b.guests[target] && !b.guests[target].gone ? b.guests[target] : b.guests.find(g => !g.gone);
   const preview = b.wok.length && tgt ? dishPreview(b.wok, b.heat, tgt, run) : null;
   const slotLabels = ['1 - BASE', '2 - MAIN', '3 - FINISH'];
@@ -182,8 +229,9 @@ function battleHTML() {
   }).join('');
   const heatCols = ['#42a5f5', '#42a5f5', '#ffb300', '#fb8c00', '#ff6d00', '#ff3d00', '#d50000', '#4a148c', '#212121'];
   const heatbar = heatCols.map((col, i) => `<i class="${b.heat > i ? 'on' : ''}" style="background:${col}"></i>`).join('');
-  const heatName = b.heat >= 7 ? 'BURNT ZONE - serve now or cool it!' : b.heat >= 5 ? 'WOK HEI x1.55'
-    : b.heat >= 3 ? 'FIERCE x1.25' : 'GENTLE x1.0';
+  const burntAt = run.relics.includes('castiron') ? 8 : 7;
+  const heatName = b.heat >= burntAt ? (run.relics.includes('icebucket') ? 'BURNT - ICE BUCKET SAVES IT' : 'BURNT ZONE - serve now or cool it!')
+    : b.heat >= 5 ? 'WOK HEI x1.55' : b.heat >= 3 ? 'FIERCE x1.25' : 'GENTLE x1.0';
   const hand = b.hand.map((inst, i) => {
     const c = cardOf(inst), playable = c.cost <= b.energy && b.wok.length < 3;
     const rot = (i - (b.hand.length - 1) / 2) * 2.6, lift = Math.abs(i - (b.hand.length - 1) / 2) * 5;
@@ -194,7 +242,7 @@ function battleHTML() {
   const chainN = preview ? Math.round((preview.chainMul - 1) / 0.25) : 0;
   const remain = tgt ? Math.max(0, tgt.app - tgt.fed) : 0;
   const chainStrip = `<div id="chainstrip"><span>WOK HEI CHAIN</span>${[0,1,2].map(i =>
-    `<span class="pep ${i < b.wok.length ? 'on' : ''}">${icon('chili', 22)}</span>`).join('')}
+    `<span class="pep ${preview && i < preview.links ? 'on' : ''}">${icon('chili', 22)}</span>`).join('')}
     <span class="chainval">x${preview ? preview.chainMul.toFixed(2) : '1.00'}</span>
 </div>`;
   return `<div class="screen">
@@ -205,19 +253,19 @@ function battleHTML() {
       ${chainStrip}
       <div id="slots">${slots}</div>
       <div id="heatwrap"><div id="heatbar">${heatbar}</div>
-        <div id="heatlabel">HEAT ${b.heat}${b.heat >= 7 ? ' - BURNT ZONE!' : ''}</div></div>
+        <div id="heatlabel">HEAT ${num('heat', b.heat)} - ${heatName}</div></div>
       ${preview ? `<div id="dishpreview">${esc(preview.name)}${preview.recipe ? ' - SECRET RECIPE!' : ''}
-        <span id="versus"><span class="remain">APPETITE LEFT <b>${remain}</b></span><span class="vs">VS</span>
-        <span class="serveval">SERVE <b>${preview.value}</b></span><span>${preview.value >= remain ? 'FULL! OVERFEED x' + (preview.value / Math.max(1, remain)).toFixed(2) : 'NEED ' + (remain - preview.value) + ' MORE'}</span></span>
+        <span id="versus"><span class="remain">APPETITE LEFT <b>${num('remain', remain)}</b></span><span class="vs">VS</span>
+        <span class="serveval">SERVE <b>${num('serve', preview.value)}</b></span><span>${preview.value >= remain ? 'FULL! OVERFEED x' + (preview.value / Math.max(1, remain)).toFixed(2) : 'NEED ' + (remain - preview.value) + ' MORE'}</span></span>
         ${preview.notes.length ? `<span class="warn">${esc(preview.notes.join(' - '))}</span>` : ''}</div>`
         : `<div id="dishpreview">Play cards into the wok in order: <b>BASE - MAIN - FINISH</b>. Click a guest to target them.</div>`}
       <br><button class="btn red" id="servebtn" data-act="serve" ${b.wok.length ? '' : 'disabled'}>
         SERVE THE DISH</button>
     </div>
-    <div id="energy"><div><b>${b.energy}</b><small>FIRE / ${b.maxEnergy}</small></div></div>
+    <div id="energy"><div><b>${num('energy', b.energy)}</b><small>FIRE / ${b.maxEnergy}</small></div></div>
     <div class="pile" id="drawpile" data-act="deck" title="Draw pile - click to view your deck"><div><b>${b.draw.length}</b><small>DECK</small></div></div>
     <div class="pile" id="discardpile" title="Discard - the wash basin"><div><b>${b.discard.length}</b><small>WASHED</small></div></div>
-    <div id="hand">${hand}</div>
+    <div id="hand" style="transform:translateX(-50%) scale(${Math.min(1, 7.4 / Math.max(1, b.hand.length)).toFixed(3)})">${hand}</div>
     <button class="btn ${b.wok.length ? 'ghost' : 'teal'}" id="endturn" data-act="endturn">END TURN &#9654;</button>
     <div id="banner"></div>
   </div>`;
@@ -242,7 +290,7 @@ function rewardHTML() {
       ${p.relic ? `<div class="reliccard panel" data-relic="${p.relic}">${icon(RELIC[p.relic].icon, 96)}
         <h4>${esc(RELIC[p.relic].name)}</h4><p>${esc(RELIC[p.relic].text)}</p><div class="price">RELIC - FREE</div></div>` : ''}
     </div>
-    <button class="btn ghost" data-act="skipreward" style="margin-top:26px">SKIP - TAKE 25 GOLD</button>
+    ${p.takenCard || p.takenRelic ? '' : '<button class="btn ghost" data-act="skipreward" style="margin-top:26px">SKIP - TAKE 25 GOLD</button>'}
   </div></div>`;
 }
 function shopHTML() {
@@ -286,7 +334,7 @@ function eventHTML() {
       <h2 class="screentitle" style="font-size:38px;margin-top:8px">${esc(e.name)}</h2>
       <p style="font-size:18px;line-height:1.55;margin:16px 0 26px;color:#f0e4c8">${esc(e.text)}</p>
       <div style="display:flex;flex-direction:column;gap:13px">
-        ${e.choices.map((c, i) => `<button class="btn ${i ? 'teal' : ''}" data-event="${i}" style="font-size:17px">${esc(c.label)}</button>`).join('')}
+        ${e.choices.map((c, i) => `<button class="btn ${i ? 'teal' : ''}" data-event="${i}" style="font-size:17px" ${c.fx.gold && run.gold < -c.fx.gold ? 'disabled title="Not enough gold"' : ''}>${esc(c.label)}</button>`).join('')}
       </div>
     </div>
   </div></div>`;
@@ -322,7 +370,17 @@ function overlayHTML(title, body) {
   return `<div id="overlay"><div class="panel"><h2 class="screentitle" style="font-size:34px">${title}</h2>${body}
     <div style="text-align:center;margin-top:20px"><button class="btn" data-act="closeoverlay">CLOSE</button></div></div></div>`;
 }
-function showOverlay(html) { ui.insertAdjacentHTML('beforeend', html); bind(); }
+function showOverlay(html) {
+  const old = $('#overlay'); if (old) old.remove();
+  ui.insertAdjacentHTML('beforeend', html); bind();
+}
+function closeOverlay() {
+  const ov = $('#overlay'); if (ov) ov.remove();
+  if (pending && pending.paidPick) { // paid for a pick, changed your mind: refund
+    run.gold += pending.paidAmount || 0; pending.paidPick = false; pending.paidAmount = 0;
+    toast('Gold refunded'); render();
+  }
+}
 function helpOverlay() {
   showOverlay(overlayHTML('HOW TO PLAY', `<div style="font-size:16px;line-height:1.6;max-width:820px;margin-top:14px">
     <p><b style="color:#ffcf5c">Goal.</b> Cross 15 rooms of the night market and feed the King of the Night Market
@@ -348,20 +406,24 @@ function deckOverlay(pickMode = null) {
   const sorted = [...run.deck].sort((a, b) => cardOf(a).name.localeCompare(cardOf(b).name));
   showOverlay(overlayHTML(pickMode === 'remove' ? 'CLEAR STOCK - PICK A CARD TO REMOVE'
     : pickMode === 'upgrade' ? 'ADD INGREDIENTS - PICK A CARD TO UPGRADE' : `YOUR DECK (${run.deck.length})`,
-    `<div class="deckgrid">${sorted.map(inst => cardHTML(inst, pickMode ? 'pickable' : '',
-      pickMode ? `data-pick="${esc(inst)}" data-pickmode="${pickMode}"` : '')).join('')}</div>
+    `<div class="deckgrid">${sorted.map(inst => {
+      const blocked = pickMode === 'upgrade' && isUp(inst);
+      return cardHTML(inst, blocked ? 'dim' : pickMode ? 'pickable' : '',
+        pickMode && !blocked ? `data-pick="${esc(inst)}" data-pickmode="${pickMode}"` : '');
+    }).join('')}</div>
      ${run.relics.length ? `<p style="text-align:center;margin-top:14px;font-weight:800;color:#ffe9b0">Relics: ${run.relics.map(id => esc(RELIC[id].name)).join(' - ')}</p>` : ''}`));
 }
 
 // ---------- flow ----------
 function startRun(seed, mode = 'classic') {
-  run = newRun(seed, mode); battle = null; pending = null; screen = 'map'; target = 0;
+  run = newRun(seed, mode); battle = null; pending = null; screen = 'map'; target = 0; resolving = false; shownNums.clear(); shownBars.clear();
   if (mode === 'bossrush') startBossFight();
   save(); render();
   if (mode === 'daily') toast('Daily Stall - seed ' + seed + ', same lane for every chef today');
   if (mode === 'endless') toast('Endless Night - beat the King, then a hungrier night begins');
 }
 function startBossFight() {
+  clearBattleNums();
   const rng = rngOf(run);
   run.layer = 14; run.node = '14-0';
   battle = startBattle(run, 'bossrush', rng);
@@ -377,6 +439,7 @@ function enterNode(id) {
   const rng = rngOf(run);
   audio.ensure(); audio.play('click');
   if (node.type === 'battle' || node.type === 'elite' || node.type === 'boss') {
+    clearBattleNums();
     battle = startBattle(run, node.type, rng);
     target = 0; screen = 'battle';
     if (node.type === 'boss') setTimeout(() => banner('THE FINAL ROOM', 'KING OF THE NIGHT MARKET - THREE COURSES'), 350);
@@ -407,6 +470,7 @@ function guestXY(i) {
 }
 function handleEvents(ev) {
   if (!ev) return;
+  if (ev.some(e => e.t === 'battleDone') || run.rep <= 0) resolving = true;
   for (const e of ev) {
     if (e.t === 'feed' || e.t === 'splash') {
       const [x, y] = guestXY(e.guest);
@@ -447,7 +511,7 @@ function handleEvents(ev) {
         ui.appendChild(el); setTimeout(() => el.remove(), 820);
       }, 30);
     } else if (e.t === 'gold') audio.play('coin');
-    else if (e.t === 'heckle') toast('A heckler throws junk into your wash basin!');
+    else if (e.t === 'heckle') toast('A heckler tosses a scallion into your wash basin!');
   }
   const done = ev.find(e => e.t === 'battleDone');
   if (run.rep <= 0) { run.over = true; run.won = false; finishRun(); return; }
@@ -461,7 +525,7 @@ function handleEvents(ev) {
       pending = { choices: cardChoices(run, rng2, run.relics.includes('chalkmenu') ? 4 : 3, true),
         relic: relicChoice(run, rng2), elite: true, nextBoss: true };
       syncRng(run, rng2);
-      setTimeout(() => { screen = 'reward'; battle = null; save(); render(); audio.play('bell'); }, 1250);
+      setTimeout(() => { screen = 'reward'; battle = null; resolving = false; save(); render(); audio.play('bell'); }, 1250);
       return;
     }
     if (done.boss && run.mode === 'endless' && battle.guests[0].happy) {
@@ -470,7 +534,7 @@ function handleEvents(ev) {
       run.map = genMap(rng3); syncRng(run, rng3);
       run.layer = -1; run.node = null;
       run.rep = Math.min(run.maxRep, run.rep + 6);
-      battle = null; screen = 'map'; save(); render();
+      battle = null; screen = 'map'; resolving = false; save(); render();
       banner('NIGHT ' + (run.endlessNight + 1), 'THE LANE IS HUNGRIER - +6 REP');
       audio.play('win');
       return;
@@ -480,17 +544,17 @@ function handleEvents(ev) {
     pending = { choices: cardChoices(run, rng, run.relics.includes('chalkmenu') ? 4 : 3, battle.type === 'elite'),
       relic: battle.type === 'elite' ? relicChoice(run, rng) : null, elite: battle.type === 'elite' };
     syncRng(run, rng);
-    setTimeout(() => { screen = 'reward'; battle = null; save(); render(); audio.play('bell'); }, 1250);
+    setTimeout(() => { screen = 'reward'; battle = null; resolving = false; save(); render(); audio.play('bell'); }, 1250);
   }
 }
 function finishRun() {
-  screen = 'over'; battle = null;
+  resolving = true;
   try { localStorage.removeItem('neon-wok-save'); } catch (e) {}
-  setTimeout(() => { render(); audio.play(run.won ? 'win' : 'lose');
+  setTimeout(() => {
+    screen = 'over'; battle = null; resolving = false; render(); audio.play(run.won ? 'win' : 'lose');
     if (run.won) for (let i = 0; i < 5; i++) setTimeout(() =>
       scene.burst(240 + i * 200, 220, 36, ['#ffcf5c', '#ff4d6d', '#2ec4b6'][i % 3], 260, 1.1, 5, 180), i * 180);
   }, 1100);
-  render();
 }
 function afterRoom() {
   const nextBoss = pending && pending.nextBoss;
@@ -501,19 +565,26 @@ function afterRoom() {
 
 // ---------- input ----------
 function bind() {
-  ui.querySelectorAll('[data-act]').forEach(el => el.onclick = () => act(el.dataset.act));
+  ui.querySelectorAll('[data-act]').forEach(el => el.onclick = () => { el.blur(); act(el.dataset.act); });
   ui.querySelectorAll('[data-node]').forEach(el => el.onclick = () => enterNode(el.dataset.node));
   ui.querySelectorAll('[data-hand]').forEach(el => el.onclick = () => playFromHand(Number(el.dataset.hand)));
   ui.querySelectorAll('[data-wok]').forEach(el => el.onclick = () => {
-    if (unplayCard(run, battle, Number(el.dataset.wok))) { audio.play('click'); render(); } });
+    if (resolving) return;
+    const r = unplayCard(run, battle, Number(el.dataset.wok));
+    if (r) { audio.play('click'); if (Array.isArray(r)) handleEvents(r); render(); } });
   ui.querySelectorAll('[data-guest]').forEach(el => el.onclick = () => {
+    if (resolving || battle.guests[Number(el.dataset.guest)].gone) return;
     target = Number(el.dataset.guest); audio.ensure(); audio.play('click'); render(); });
   ui.querySelectorAll('[data-reward]').forEach(el => el.onclick = () => {
+    if (pending.takenCard) return;
+    pending.takenCard = true;
     run.deck.push(el.dataset.reward); audio.play('star');
     toast(`${CARD[el.dataset.reward].name} joins your deck`);
     if (pending.relic) { pending.choices = []; render(); } else afterRoom();
   });
   ui.querySelectorAll('[data-relic]').forEach(el => el.onclick = () => {
+    if (pending.takenRelic) return;
+    pending.takenRelic = true;
     run.relics.push(el.dataset.relic); audio.play('star');
     toast(`${RELIC[el.dataset.relic].name} acquired`);
     if (pending.choices.length) { pending.relic = null; render(); } else afterRoom();
@@ -537,30 +608,33 @@ function bind() {
 function applyPick(inst, mode) {
   const i = run.deck.indexOf(inst);
   if (i < 0) return;
+  if (mode === 'upgrade' && isUp(inst)) { toast('Already upgraded - pick another card'); return; }
+  if (mode === 'remove' && run.deck.length <= 5) { toast('A deck needs at least 5 cards'); return; }
   if (mode === 'remove') run.deck.splice(i, 1);
-  else if (!isUp(inst)) run.deck[i] = inst + '+';
+  else run.deck[i] = inst + '+';
   audio.play('star');
   const ov = $('#overlay'); if (ov) ov.remove();
-  if (pending && pending.paidPick) { pending.paidPick = false; save(); render(); }
+  if (pending && pending.paidPick) { pending.paidPick = false; pending.paidAmount = 0; save(); render(); }
   else if (screen === 'rest') afterRoom();
   else render();
 }
 function applyEvent(i) {
   const fx = pending.event.choices[i].fx, rng = rngOf(run);
+  if (fx.gold && run.gold < -fx.gold) { toast('Not enough gold for that'); return; }
   const notes = [];
-  if (fx.gold) { run.gold = Math.max(0, run.gold + fx.gold); notes.push(`${fx.gold > 0 ? '+' : ''}${fx.gold} gold`); }
+  if (fx.gold) { gainGold(run, fx.gold); notes.push(`${fx.gold > 0 ? '+' : ''}${fx.gold} gold`); }
   if (fx.rep) { run.rep = Math.min(run.maxRep, run.rep + fx.rep); notes.push(`${fx.rep > 0 ? '+' : ''}${fx.rep} rep`); }
   if (fx.card) for (let k = 0; k < fx.card; k++) { const id = cardChoices(run, rng, 1)[0];
     run.deck.push(id); notes.push(CARD[id].name); }
   if (fx.relic) { const id = relicChoice(run, rng);
-    if (id) { run.relics.push(id); notes.push(RELIC[id].name); } else { run.gold += 40; notes.push('+40 gold'); } }
+    if (id) { run.relics.push(id); notes.push(RELIC[id].name); } else { gainGold(run, 40); notes.push('+40 gold'); } }
   syncRng(run, rng);
   audio.play(fx.rep < 0 ? 'bad' : 'star');
   if (run.rep <= 0) { run.over = true; run.won = false; finishRun(); return; }
   afterRoom(); toast(notes.join(' - '));
 }
 function playFromHand(i) {
-  if (screen !== 'battle' || !battle) return;
+  if (screen !== 'battle' || !battle || resolving) return;
   audio.ensure();
   const ev = playCard(run, battle, i);
   if (!ev) { toast(battle.wok.length >= 3 ? 'The wok holds 3 cards - serve it!' : 'Not enough Fire for that card'); return; }
@@ -576,42 +650,58 @@ function act(a) {
   else if (a === 'daily') { audio.play('bell'); startRun(dailySeed(), 'daily'); }
   else if (a === 'endless') { audio.play('bell'); startRun((Date.now() % 2147483647) || 1, 'endless'); }
   else if (a === 'bossrush') { audio.play('phase'); startRun((Date.now() % 2147483647) || 1, 'bossrush'); }
-  else if (a === 'continue') { const s = loadSave(); if (s) { run = s.run;
-    if (run.mode === 'bossrush') startBossFight(); else screen = 'map'; render(); } }
+  else if (a === 'continue') { const s = loadSave(); if (s) {
+    run = s.run; battle = s.battle || null; pending = s.pending || null;
+    target = s.target || 0; resolving = false; shownNums.clear(); shownBars.clear();
+    if (pending && pending.paidPick) { run.gold += pending.paidAmount || 0; pending.paidPick = false; pending.paidAmount = 0; }
+    if (s.screen && s.screen !== 'title' && s.screen !== 'over' && (s.screen !== 'battle' || battle)
+        && (!['reward', 'shop', 'event'].includes(s.screen) || pending)) {
+      screen = s.screen; render();
+    } else if (run.mode === 'bossrush') { startBossFight(); render(); }
+    else if (run.layer >= 0 && run.node) { enterNode(run.node); } // old save: replay the room, never skip it
+    else { screen = 'map'; render(); }
+  } }
   else if (a === 'help') helpOverlay();
   else if (a === 'deck') { if (run) deckOverlay(); }
-  else if (a === 'closeoverlay') { const ov = $('#overlay'); if (ov) ov.remove(); }
+  else if (a === 'closeoverlay') closeOverlay();
   else if (a === 'mute') { muted = !muted; audio.setMuted(muted); render(); }
   else if (a === 'shake') { reduceShake = !reduceShake; toast(reduceShake ? 'Screen shake off' : 'Screen shake on'); }
-  else if (a === 'restart') { if (confirm('Abandon this night and start over?')) startRun((Date.now() % 2147483647) || 1); }
+  else if (a === 'restart') { if (confirm('Abandon this night and start over?'))
+    startRun(run && run.mode === 'daily' ? dailySeed() : (Date.now() % 2147483647) || 1, run ? run.mode : 'classic'); }
   else if (a === 'serve') {
-    if (!battle || !battle.wok.length) return;
+    if (!battle || !battle.wok.length || resolving) return;
     if (battle.guests[target] && battle.guests[target].gone)
       target = battle.guests.findIndex(g => !g.gone);
     const ev = serveDish(run, battle, target);
     handleEvents(ev);
-    if (screen === 'battle' && battle && !battle.done) render();
-    else if (screen === 'battle') render();
+    if (screen === 'battle') render();
+    if (ev) for (const e of ev) if (e.t === 'feed' || e.t === 'splash') {
+      const el = ui.querySelectorAll('.guest')[e.guest];
+      if (el) el.classList.add('fed');
+    }
   }
   else if (a === 'endturn') {
-    if (!battle || battle.done) return;
+    if (!battle || battle.done || resolving) return;
     audio.play('turn');
     const ev = endTurn(run, battle);
     handleEvents(ev);
     if (screen === 'battle') render();
   }
-  else if (a === 'skipreward') { run.gold += 25; audio.play('coin'); afterRoom(); }
+  else if (a === 'skipreward') { if (pending && (pending.takenCard || pending.takenRelic)) return; gainGold(run, 25); audio.play('coin'); afterRoom(); }
   else if (a === 'leaveshop') afterRoom();
-  else if (a === 'removecard') { if (run.gold >= pending.stock.removePrice) {
-    run.gold -= pending.stock.removePrice; pending.paidPick = true; deckOverlay('remove'); } }
-  else if (a === 'upgradecard') { if (run.gold >= pending.stock.upgradePrice) {
-    run.gold -= pending.stock.upgradePrice; pending.paidPick = true; deckOverlay('upgrade'); } }
+  else if (a === 'removecard') { if (run.deck.length <= 5) toast('A deck needs at least 5 cards');
+    else if (run.gold >= pending.stock.removePrice) {
+    run.gold -= pending.stock.removePrice; pending.paidPick = true; pending.paidAmount = pending.stock.removePrice; deckOverlay('remove'); } }
+  else if (a === 'upgradecard') { if (!run.deck.some(inst => !isUp(inst))) toast('Every card is already upgraded');
+    else if (run.gold >= pending.stock.upgradePrice) {
+    run.gold -= pending.stock.upgradePrice; pending.paidPick = true; pending.paidAmount = pending.stock.upgradePrice; deckOverlay('upgrade'); } }
   else if (a === 'restheal') { run.rep = Math.min(run.maxRep, run.rep + 8); audio.play('star'); afterRoom(); toast('+8 reputation'); }
-  else if (a === 'restupgrade') deckOverlay('upgrade');
-  else if (a === 'restremove') deckOverlay('remove');
+  else if (a === 'restupgrade') { if (!run.deck.some(inst => !isUp(inst))) toast('Every card is already upgraded'); else deckOverlay('upgrade'); }
+  else if (a === 'restremove') { if (run.deck.length <= 5) toast('A deck needs at least 5 cards'); else deckOverlay('remove'); }
 }
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { const ov = $('#overlay'); if (ov) ov.remove(); return; }
+  if (e.key === 'Escape') { closeOverlay(); return; }
+  if ($('#overlay')) return;
   if (screen === 'title' && (e.key === 'Enter' || e.key === ' ')) { act('new'); return; }
   const k = e.key.toLowerCase();
   if (k === 'h') helpOverlay();
@@ -623,6 +713,7 @@ addEventListener('keydown', (e) => {
     else if (k === 'e') act('endturn');
     else if (k === 'arrowright' || k === 'arrowleft') {
       const alive = battle.guests.map((g, i) => g.gone ? -1 : i).filter(i => i >= 0);
+      if (!alive.length || resolving) return;
       const cur = alive.indexOf(target);
       target = alive[(cur + (k === 'arrowright' ? 1 : alive.length - 1)) % alive.length];
       render();

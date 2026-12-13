@@ -1,5 +1,11 @@
 // Procedural night-market scene: dim neon street behind, one bright stall in front.
 // Canvas only, no assets. Drawn every frame with time-based animation + particles.
+// Lighting model: ONE key light - the wok flame at (352, 392). Every contact
+// shadow falls away from it, guests are rim-lit on their wok side, and a
+// cached multiply lightmap pools warm light around it while cooling the
+// corners. Three depth layers (far lane / mid stalls / near stall) are
+// separated by atmospheric haze; additive glow is reserved for three focal
+// points only: the wok flame, the wok-hei flame heart, the title arch sign.
 export class Scene {
   constructor(canvas) {
     this.cv = canvas; this.ctx = canvas.getContext('2d');
@@ -7,8 +13,67 @@ export class Scene {
     this.mode = 'battle'; this.stars = [];
     for (let i = 0; i < 90; i++) this.stars.push([Math.random() * 1280, Math.random() * 240, Math.random() * 1.6 + 0.4]);
     this.crowd = Array.from({ length: 14 }, (_, i) => ({ x: (i * 97) % 1280, s: 0.7 + (i % 5) * 0.12, v: 6 + (i % 4) * 3, ph: i * 1.7 }));
+    this.lightmap = null; this.lightKey = '';
+    this.resize();
+  }
+  // Render at device pixel ratio (capped at 2) so the scene stays crisp
+  // when the 1280x720 stage is scaled up on large / retina displays.
+  resize() {
+    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    if (this.dpr === dpr && this.cv.width === 1280 * dpr) return;
+    this.dpr = dpr;
+    this.cv.width = 1280 * dpr; this.cv.height = 720 * dpr;
+    this.cv.style.width = '1280px'; this.cv.style.height = '720px';
+  }
+  // Contact shadow cast away from the single key light at (352, 392).
+  shadow(c, x, y, rx, ry, alpha = 0.35) {
+    const dx = Math.max(-34, Math.min(34, (x - 352) * 0.09));
+    c.fillStyle = `rgba(4,4,14,${alpha})`;
+    c.beginPath(); c.ellipse(x + dx, y, rx, ry, 0, 0, 7); c.fill();
+  }
+  // Additive glow - focal points only, never decoration.
+  glow(c, x, y, r, rgb, alpha) {
+    c.save(); c.globalCompositeOperation = 'lighter';
+    const g = c.createRadialGradient(x, y, 2, x, y, r);
+    g.addColorStop(0, `rgba(${rgb},${alpha})`); g.addColorStop(1, `rgba(${rgb},0)`);
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+    c.restore();
+  }
+  // Cached multiply lightmap: white-warm at the key light, cool and dark
+  // toward the corners. Rebuilt only when the heat bucket changes.
+  applyLightmap(c) {
+    const bucket = this.heat >= 7 ? 3 : this.heat >= 5 ? 2 : this.heat >= 3 ? 1 : 0;
+    const key = bucket + ':' + (this.mode === 'battle' ? 'b' : 'o');
+    if (this.lightKey !== key) {
+      this.lightKey = key;
+      const lm = document.createElement('canvas'); lm.width = 640; lm.height = 360;
+      const g = lm.getContext('2d');
+      const lx = 352 / 2, ly = 392 / 2, r = 300 + bucket * 42;
+      const rg = g.createRadialGradient(lx, ly, 10, lx, ly, r);
+      rg.addColorStop(0, 'rgb(255,247,230)');
+      rg.addColorStop(0.38, 'rgb(224,212,205)');
+      rg.addColorStop(0.72, 'rgb(168,166,196)');
+      rg.addColorStop(1, 'rgb(104,112,156)');
+      g.fillStyle = rg; g.fillRect(0, 0, 640, 360);
+      const top = g.createLinearGradient(0, 0, 0, 360);
+      top.addColorStop(0, 'rgba(70,80,130,0.55)'); top.addColorStop(0.34, 'rgba(70,80,130,0)');
+      top.addColorStop(1, 'rgba(40,36,80,0.35)');
+      g.fillStyle = top; g.fillRect(0, 0, 640, 360);
+      this.lightmap = lm;
+    }
+    c.save(); c.globalCompositeOperation = 'multiply';
+    c.drawImage(this.lightmap, 0, 0, 1280, 720);
+    c.restore();
+  }
+  haze(c, alpha) { // atmospheric perspective wash between depth layers
+    const hz = c.createLinearGradient(0, 120, 0, 580);
+    hz.addColorStop(0, `rgba(96,116,190,${alpha})`);
+    hz.addColorStop(0.6, `rgba(96,116,190,${alpha * 0.55})`);
+    hz.addColorStop(1, 'rgba(20,16,44,0)');
+    c.fillStyle = hz; c.fillRect(0, 120, 1280, 460);
   }
   burst(x, y, n, color, speed = 160, life = 0.7, size = 4, grav = -60) {
+    if (this.particles.length > 420) this.particles.splice(0, this.particles.length - 420);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = speed * (0.3 + Math.random() * 0.9);
       this.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60,
@@ -25,6 +90,7 @@ export class Scene {
     }
   }
   steam(x, y, n = 3) {
+    if (this.particles.length > 420) return;
     for (let i = 0; i < n; i++) this.particles.push({ x: x + (Math.random() - 0.5) * 90, y,
       vx: (Math.random() - 0.5) * 24, vy: -46 - Math.random() * 40, life: 1.6, max: 1.6,
       color: 'rgba(235,242,245,0.5)', size: 13 + Math.random() * 16, grav: -14, puff: true });
@@ -32,27 +98,48 @@ export class Scene {
   frame(dt) {
     this.t += dt;
     const c = this.ctx, W = 1280, H = 720;
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     c.save();
     if (this.shake > 0.01) {
       const s = this.shake * this.shake * 14;
       c.translate(Math.sin(this.t * 61) * s, Math.cos(this.t * 53) * s * 0.7);
       this.shake = Math.max(0, this.shake - dt * 1.6);
     }
-    this.sky(c, W, H); this.street(c, W, H); this.signs(c); if (this.mode === 'title') this.arch(c); this.lanterns(c);
+    // --- far layer: sky, rooftops, dim signs, lantern strings, crowd ---
+    this.sky(c, W, H); this.street(c, W, H); this.signs(c); this.lanterns(c);
     if (this.mode === 'title') this.crowdLayer(c, dt);
-    const hz = c.createLinearGradient(0, 150, 0, 560);
-    hz.addColorStop(0, 'rgba(90,110,190,0)'); hz.addColorStop(0.55, 'rgba(90,110,190,0.10)'); hz.addColorStop(1, 'rgba(20,16,44,0)');
-    c.fillStyle = hz; c.fillRect(0, 150, W, 410);
-    if (this.mode === 'battle') this.laneProps(c);
-    if (this.mode === 'battle' || this.mode === 'title') { this.stall(c); this.cook(c); this.wok(c, dt); }
-    else if (this.mode !== 'map') { c.save(); c.globalAlpha = 0.88; c.translate(0, 44); this.laneProps(c); this.stall(c); this.cook(c); c.restore(); }
+    this.haze(c, 0.17);
+    // --- mid layer: arch, back stalls, lane furniture ---
+    if (this.mode === 'title') this.arch(c);
     this.backStalls(c);
+    if (this.mode === 'battle') this.laneProps(c);
+    else if (this.mode !== 'map' && this.mode !== 'title') {
+      c.save(); c.globalAlpha = 0.88; c.translate(0, 44); this.laneProps(c); c.restore();
+    }
+    this.haze(c, 0.07);
+    // --- near layer: the stall, the chef, the wok (key light lives here) ---
+    if (this.mode === 'battle' || this.mode === 'title') { this.stall(c); this.cook(c); this.wok(c, dt); }
+    else if (this.mode !== 'map') { c.save(); c.globalAlpha = 0.88; c.translate(0, 44); this.stall(c); this.cook(c); c.restore(); }
     if (this.mode === 'battle') this.serveArc(c);
+    // --- lighting pass: multiply lightmap, then additive focal glow ---
+    this.applyLightmap(c);
+    if (this.mode === 'battle' || this.mode === 'title')
+      this.glow(c, 352, 386, 215 + this.heat * 13, this.heat >= 3 ? '255,140,50' : '90,160,255',
+        0.20 + 0.035 * Math.sin(this.t * 6) + this.heat * 0.012); // focal 1: wok flame
+    if (this.mode === 'battle')
+      this.glow(c, 825, 258 + Math.sin(this.t * 3) * 5, 150, '255,140,50', 0.26); // focal 2: flame heart
+    if (this.mode === 'title')
+      this.glow(c, 820, 281, 190, '255,170,80', 0.16); // focal 3: arch sign
     this.updateParticles(c, dt);
     this.foreground(c);
-    const vg = c.createRadialGradient(640, 340, 380, 640, 360, 860);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(4,6,18,0.55)');
+    // vignette centred toward the key light, plus a top falloff for the HUD
+    const vg = c.createRadialGradient(520, 350, 360, 640, 360, 880);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.72, 'rgba(4,6,18,0.18)');
+    vg.addColorStop(1, 'rgba(3,4,14,0.62)');
     c.fillStyle = vg; c.fillRect(0, 0, W, H);
+    const top = c.createLinearGradient(0, 0, 0, 92);
+    top.addColorStop(0, 'rgba(3,4,14,0.5)'); top.addColorStop(1, 'rgba(3,4,14,0)');
+    c.fillStyle = top; c.fillRect(0, 0, W, 92);
     c.restore();
   }
   sky(c, W, H) {
@@ -114,9 +201,9 @@ export class Scene {
       for (let i = 0; i < 9; i++) {
         const x = 84 + i * 142 + row * 52, y = y0 + Math.sin((x / 1280) * Math.PI) * sag + 22;
         const sway = Math.sin(this.t * 1.3 + i * 1.9 + row) * 4;
-        const g = c.createRadialGradient(x + sway, y, 2, x + sway, y, 34);
-        g.addColorStop(0, 'rgba(255,120,80,0.55)'); g.addColorStop(1, 'rgba(255,80,60,0)');
-        c.fillStyle = g; c.beginPath(); c.arc(x + sway, y, 34, 0, 7); c.fill();
+        const g = c.createRadialGradient(x + sway, y, 2, x + sway, y, 27);
+        g.addColorStop(0, 'rgba(255,120,80,0.20)'); g.addColorStop(1, 'rgba(255,80,60,0)');
+        c.fillStyle = g; c.beginPath(); c.arc(x + sway, y, 27, 0, 7); c.fill();
         c.fillStyle = i % 3 === 1 ? '#e4572e' : '#d93a2b';
         c.beginPath(); c.ellipse(x + sway, y, 15, 18, 0, 0, 7); c.fill();
         c.strokeStyle = 'rgba(120,20,16,0.65)'; c.lineWidth = 1.4;
@@ -163,6 +250,8 @@ export class Scene {
     // Mid-ground lane furniture between stall and guest: tables, stools,
     // steamer stacks fill the battle frame with depth.
     c.save();
+    this.shadow(c, 700, 506, 74, 12, 0.34);
+    this.shadow(c, 701, 536, 84, 10, 0.28);
     // steamer stack with steam curls
     for (let i = 0; i < 3; i++) {
       const y = 470 - i * 30;
@@ -203,14 +292,14 @@ export class Scene {
     canG.addColorStop(0, 'rgba(255,255,255,0.22)'); canG.addColorStop(1, 'rgba(60,10,20,0.30)');
     c.fillStyle = canG; c.beginPath(); c.moveTo(44, 196); c.lineTo(56, 158); c.lineTo(576, 158); c.lineTo(564, 196); c.closePath(); c.fill();
     c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(44, 188, 520, 10);
-    c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(310, 552, 300, 22, 0, 0, 7); c.fill();
+    this.shadow(c, 310, 554, 300, 22, 0.38);
     for (const x of [66, 542]) { c.fillStyle = '#5b4636'; c.fillRect(x, 196, 10, 300); }
     // string bulbs under canopy
     for (let i = 0; i < 9; i++) {
       const x = 84 + i * 58, y = 206 + Math.sin(i * 1.1) * 5;
-      const g = c.createRadialGradient(x, y, 1, x, y, 20);
-      g.addColorStop(0, 'rgba(255,207,92,0.85)'); g.addColorStop(1, 'rgba(255,207,92,0)');
-      c.fillStyle = g; c.beginPath(); c.arc(x, y, 20, 0, 7); c.fill();
+      const g = c.createRadialGradient(x, y, 1, x, y, 12);
+      g.addColorStop(0, 'rgba(255,207,92,0.38)'); g.addColorStop(1, 'rgba(255,207,92,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, 12, 0, 7); c.fill();
       c.fillStyle = '#ffe9b0'; c.beginPath(); c.arc(x, y, 4.5, 0, 7); c.fill();
     }
     // stainless counter
@@ -224,6 +313,7 @@ export class Scene {
     c.restore();
   }
   crate(c, x, y, cols) {
+    this.shadow(c, x + 46, y + 50, 52, 8, 0.3);
     c.fillStyle = '#7a5230'; c.beginPath(); c.roundRect(x, y, 92, 46, 5); c.fill();
     c.fillStyle = '#5d3d22'; c.fillRect(x, y + 14, 92, 5); c.fillRect(x, y + 30, 92, 5);
     cols.forEach((col, i) => { for (let j = 0; j < 4; j++) {
@@ -236,6 +326,7 @@ export class Scene {
     const x = 140, y = 502 + bob;
     c.save(); c.translate(x, y);
     const squash = 1 - toss * 0.10;
+    this.shadow(c, x, 512, 62, 11, 0.32);
     c.scale(1.18 * (1 + toss * 0.06), 1.18 * squash);
     // body: shirt + apron
     c.fillStyle = '#2ec4b6'; c.beginPath(); c.roundRect(-40, -118, 80, 122, 26); c.fill();
@@ -313,11 +404,6 @@ export class Scene {
       }
     }
     c.globalAlpha = 1;
-    // fire glow breathing
-    const glow = c.createRadialGradient(x, y - 6, 10, x, y - 6, 210 + heat * 16);
-    const gc = heat >= 3 ? '255,140,50' : '90,160,255';
-    glow.addColorStop(0, `rgba(${gc},${0.30 + 0.07 * Math.sin(this.t * 6)})`); glow.addColorStop(1, `rgba(${gc},0)`);
-    c.fillStyle = glow; c.beginPath(); c.arc(x, y - 6, 230, 0, 7); c.fill();
     // wok body
     c.save(); c.translate(x, y - lift); c.rotate(Math.sin(this.t * 2.2) * 0.012 - this.toss * 0.05);
     const wg = c.createLinearGradient(0, -46, 0, 34);
@@ -384,9 +470,6 @@ export class Scene {
     }
     // Big wok-hei flame heart at the arc apex
     const fx = 825, fy = 258 + Math.sin(this.t * 3) * 5, fh = 96 + this.heat * 8;
-    const glow = c.createRadialGradient(fx, fy, 8, fx, fy, 150);
-    glow.addColorStop(0, 'rgba(255,140,50,0.42)'); glow.addColorStop(1, 'rgba(255,140,50,0)');
-    c.fillStyle = glow; c.beginPath(); c.arc(fx, fy, 150, 0, 7); c.fill();
     const cols = ['#ff6d00', '#ffb300', '#ffe082'];
     for (let layer = 0; layer < 3; layer++) {
       const w = 52 - layer * 14, h = fh * (1.25 - layer * 0.3);
@@ -448,6 +531,7 @@ export class Scene {
   backStalls(c) {
     c.save(); c.globalAlpha = this.mode === 'battle' ? 0.35 : 0.55;
     for (const [x, w, col] of [[620, 150, '#7a2a3a'], [800, 170, '#1f5f5a'], [1000, 160, '#6b4a1f'], [1180, 140, '#5a2a4a']]) {
+      this.shadow(c, x + w / 2, 716, w / 2 + 8, 12, 0.3);
       c.fillStyle = 'rgba(10,10,28,0.85)'; c.fillRect(x, 560, w, 160);
       c.fillStyle = col;
       c.beginPath(); c.moveTo(x - 12, 562); c.lineTo(x + w / 2, 516); c.lineTo(x + w + 12, 562); c.closePath(); c.fill();
@@ -463,14 +547,14 @@ export class Scene {
     const blobs = [[-30, 120, 74, '255,90,70'], [1310, 190, 88, '255,120,80'], [-46, 560, 96, '255,150,80'], [1330, 620, 78, '255,90,90']];
     for (const [x, y, r, col] of blobs) {
       const g = c.createRadialGradient(x, y, 4, x, y, r);
-      g.addColorStop(0, `rgba(${col},0.34)`); g.addColorStop(0.62, `rgba(${col},0.13)`); g.addColorStop(1, `rgba(${col},0)`);
+      g.addColorStop(0, `rgba(${col},0.17)`); g.addColorStop(0.62, `rgba(${col},0.07)`); g.addColorStop(1, `rgba(${col},0)`);
       c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
-      c.globalAlpha = 0.20; c.fillStyle = '#d93a2b';
+      c.globalAlpha = 0.13; c.fillStyle = '#d93a2b';
       c.beginPath(); c.ellipse(x, y, r * 0.42, r * 0.52, 0, 0, 7); c.fill(); c.globalAlpha = 1;
     }
     // warm light pool spilling from the stall onto wet stone
     const pool = c.createRadialGradient(350, 560, 30, 350, 560, 430);
-    pool.addColorStop(0, 'rgba(255,170,80,0.20)'); pool.addColorStop(1, 'rgba(255,170,80,0)');
+    pool.addColorStop(0, 'rgba(255,170,80,0.11)'); pool.addColorStop(1, 'rgba(255,170,80,0)');
     c.fillStyle = pool; c.save(); c.translate(350, 560); c.scale(1, 0.34); c.translate(-350, -560);
     c.beginPath(); c.arc(350, 560, 430, 0, 7); c.fill(); c.restore();
     c.restore();
