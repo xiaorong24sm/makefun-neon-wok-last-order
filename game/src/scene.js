@@ -43,8 +43,9 @@ export class Scene {
     const hz = c.createLinearGradient(0, 150, 0, 560);
     hz.addColorStop(0, 'rgba(90,110,190,0)'); hz.addColorStop(0.55, 'rgba(90,110,190,0.10)'); hz.addColorStop(1, 'rgba(20,16,44,0)');
     c.fillStyle = hz; c.fillRect(0, 150, W, 410);
+    if (this.mode === 'battle') this.laneProps(c);
     if (this.mode === 'battle' || this.mode === 'title') { this.stall(c); this.cook(c); this.wok(c, dt); }
-    else { c.save(); c.globalAlpha = 0.5; this.stall(c); this.cook(c); c.restore(); }
+    else if (this.mode !== 'map') { c.save(); c.globalAlpha = 0.72; this.laneProps(c); this.stall(c); this.cook(c); c.restore(); }
     if (this.mode === 'battle') this.serveArc(c);
     this.updateParticles(c, dt);
     this.foreground(c);
@@ -65,8 +66,8 @@ export class Scene {
     c.fillStyle = '#141832';
     const roofs = [[0,190,180],[150,150,150],[290,205,190],[460,140,160],[600,185,210],[790,145,170],[940,200,180],[1100,160,190]];
     for (const [x, y, w] of roofs) { c.fillRect(x, y, w, 400); c.beginPath(); c.moveTo(x - 8, y); c.lineTo(x + w / 2, y - 34); c.lineTo(x + w + 8, y); c.fill(); }
-    c.fillStyle = 'rgba(255,196,96,0.5)';
-    for (let i = 0; i < 46; i++) { const x = (i * 173) % 1260 + 8, y = 190 + (i * 67) % 210; if ((i * 7) % 3) c.fillRect(x, y, 9, 12); }
+    c.fillStyle = 'rgba(255,196,96,0.34)';
+    for (let i = 0; i < 46; i++) { const x = (i * 173) % 1260 + 8, y = 190 + (i * 67) % 210; if ((i * 7) % 3) c.fillRect(x, y, 6, 9); }
   }
   street(c, W, H) {
     const g = c.createLinearGradient(0, 470, 0, H);
@@ -156,6 +157,69 @@ export class Scene {
       c.beginPath(); c.roundRect(p.x - 13 * s, y - 42 * s, 26 * s, 46 * s, 10 * s); c.fill();
     }
   }
+
+  laneProps(c) {
+    // Mid-ground lane furniture between stall and guest: tables, stools,
+    // steamer stacks fill the battle frame with depth.
+    c.save();
+    // steamer stack with steam curls
+    for (let i = 0; i < 3; i++) {
+      const y = 470 - i * 30;
+      c.fillStyle = i % 2 ? '#b98a52' : '#c99a5e'; c.beginPath(); c.roundRect(646, y, 108, 30, 7); c.fill();
+      c.fillStyle = 'rgba(90,58,28,0.55)'; c.fillRect(646, y + 22, 108, 5);
+      c.strokeStyle = 'rgba(90,58,28,0.4)'; c.lineWidth = 2;
+      for (let x = 662; x < 748; x += 14) { c.beginPath(); c.moveTo(x, y + 4); c.lineTo(x, y + 22); c.stroke(); }
+    }
+    c.fillStyle = '#8a6d4b'; c.beginPath(); c.ellipse(700, 404, 58, 13, 0, 0, 7); c.fill();
+    c.fillStyle = '#a97e50'; c.beginPath(); c.ellipse(700, 400, 52, 11, 0, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(235,242,245,0.55)'; c.lineWidth = 4; c.lineCap = 'round';
+    for (const dx of [-26, 0, 26]) {
+      c.beginPath(); const wob = Math.sin(this.t * 2.4 + dx) * 5;
+      c.moveTo(700 + dx, 392); c.bezierCurveTo(692 + dx + wob, 368, 710 + dx - wob, 352, 700 + dx + wob, 328); c.stroke();
+    }
+    // sauce bottle shelf
+    c.fillStyle = '#5b4636'; c.fillRect(626, 522, 150, 9);
+    const sauces = ['#d93a2b', '#f4b942', '#58b368', '#6b4f8a', '#e4572e', '#2e7f9e'];
+    sauces.forEach((col, i) => {
+      const x = 640 + i * 23;
+      c.fillStyle = col; c.beginPath(); c.roundRect(x, 492, 16, 31, 4); c.fill();
+      c.fillRect(x + 4, 484, 8, 9);
+      c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(x + 3, 496, 4, 20);
+      c.fillStyle = '#f3e5c3'; c.fillRect(x + 2, 504, 12, 10);
+    });
+    // dining tables with bowls + seated silhouettes, right of centre
+    for (const [tx, ty, sc] of [[858, 502, 1], [972, 540, 0.82]]) {
+      c.save(); c.translate(tx, ty); c.scale(sc, sc);
+      c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(0, 58, 86, 13, 0, 0, 7); c.fill();
+      // seated guest silhouette
+      c.fillStyle = 'rgba(14,13,32,0.88)';
+      c.beginPath(); c.arc(-58, -34, 17, 0, 7); c.fill();
+      c.beginPath(); c.roundRect(-80, -20, 44, 62, 16); c.fill();
+      c.strokeStyle = 'rgba(14,13,32,0.88)'; c.lineWidth = 11; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(-42, 2); c.lineTo(-8, -12 + Math.sin(this.t * 3 + tx) * 3); c.stroke();
+      // table
+      const tg = c.createLinearGradient(0, -18, 0, 44);
+      tg.addColorStop(0, '#7a5a3c'); tg.addColorStop(1, '#463322');
+      c.fillStyle = tg; c.beginPath(); c.roundRect(-72, -16, 144, 15, 6); c.fill();
+      c.fillStyle = '#38291a'; c.fillRect(-60, 0, 10, 48); c.fillRect(50, 0, 10, 48);
+      // bowls + cups on table
+      for (const bx of [-34, 22]) {
+        c.fillStyle = '#f6efe0'; c.beginPath(); c.moveTo(bx - 19, -18); c.quadraticCurveTo(bx, 2, bx + 19, -18); c.closePath(); c.fill();
+        c.fillStyle = '#e8a34d'; c.beginPath(); c.ellipse(bx, -18, 19, 5, 0, 0, 7); c.fill();
+        c.strokeStyle = 'rgba(235,242,245,0.5)'; c.lineWidth = 3;
+        c.beginPath(); c.moveTo(bx - 5, -26); c.quadraticCurveTo(bx - 10, -40, bx - 4, -52); c.stroke();
+      }
+      c.fillStyle = '#2ec4b6'; c.beginPath(); c.roundRect(52, -30, 13, 15, 3); c.fill();
+      // stools
+      for (const sx of [-96, 84]) {
+        c.fillStyle = '#7fbf5a'; c.beginPath(); c.ellipse(sx, 26, 21, 7, 0, 0, 7); c.fill();
+        c.strokeStyle = '#3d5c2a'; c.lineWidth = 5;
+        c.beginPath(); c.moveTo(sx - 12, 30); c.lineTo(sx - 16, 56); c.moveTo(sx + 12, 30); c.lineTo(sx + 16, 56); c.stroke();
+      }
+      c.restore();
+    }
+    c.restore();
+  }
   stall(c) {
     // canopy
     c.save();
@@ -199,7 +263,7 @@ export class Scene {
   }
   cook(c) {
     const bob = Math.sin(this.t * 2.2) * 3, toss = Math.max(0, this.toss);
-    const x = 142, y = 472 + bob;
+    const x = 104, y = 486 + bob;
     c.save(); c.translate(x, y);
     const squash = 1 - toss * 0.10;
     c.scale(1 + toss * 0.06, squash);
@@ -212,6 +276,15 @@ export class Scene {
     c.fillStyle = '#d93a2b'; c.fillRect(-30, -102, 60, 10);
     c.fillStyle = '#8a6d4b'; c.font = '900 13px "Trebuchet MS",sans-serif'; c.textAlign = 'center';
     c.fillText('CHEF', 0, -62);
+    // apron pocket, strap, neckerchief, sleeve cuffs
+    c.strokeStyle = 'rgba(138,109,75,0.65)'; c.lineWidth = 2.4;
+    c.beginPath(); c.roundRect(-17, -34, 34, 26, 5); c.stroke();
+    c.beginPath(); c.moveTo(-30, -92); c.lineTo(30, -92); c.stroke();
+    c.fillStyle = '#d93a2b'; c.beginPath(); c.moveTo(-15, -112); c.lineTo(15, -112); c.lineTo(0, -92); c.closePath(); c.fill();
+    c.fillStyle = '#a8231a'; c.beginPath(); c.arc(0, -110, 5.5, 0, 7); c.fill();
+    c.fillStyle = '#159a8c';
+    c.beginPath(); c.roundRect(-52, -108, 24, 34, 10); c.fill();
+    c.beginPath(); c.roundRect(28, -108, 24, 34, 10); c.fill();
     // head
     const sk = c.createRadialGradient(-11, -158, 6, 0, -146, 38);
     sk.addColorStop(0, '#ffe3c2'); sk.addColorStop(0.55, '#f2c9a0'); sk.addColorStop(1, '#d99a68');
@@ -220,8 +293,17 @@ export class Scene {
     c.fillStyle = '#d93a2b'; c.beginPath(); c.arc(0, -158, 32, Math.PI, 0); c.fill(); // headscarf
     c.fillRect(-32, -162, 64, 10);
     c.beginPath(); c.moveTo(26, -160); c.lineTo(46, -146 + Math.sin(this.t * 3) * 3); c.lineTo(28, -142); c.fill();
+    c.fillStyle = '#f2c9a0';
+    c.beginPath(); c.arc(-31, -144, 6.5, 0, 7); c.arc(31, -144, 6.5, 0, 7); c.fill();
+    c.strokeStyle = '#2b2b3a'; c.lineWidth = 2.8; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-17, -156); c.quadraticCurveTo(-11, -159, -5, -156);
+    c.moveTo(5, -156); c.quadraticCurveTo(11, -159, 17, -156); c.stroke();
+    c.strokeStyle = 'rgba(150,90,50,0.8)'; c.lineWidth = 2.4;
+    c.beginPath(); c.moveTo(1, -144); c.quadraticCurveTo(4, -139, 0, -137); c.stroke();
     c.fillStyle = '#2b2b3a';
     c.beginPath(); c.arc(-11, -146, 3.4, 0, 7); c.arc(11, -146, 3.4, 0, 7); c.fill();
+    c.fillStyle = '#fff';
+    c.beginPath(); c.arc(-12.2, -147.4, 1.15, 0, 7); c.arc(9.8, -147.4, 1.15, 0, 7); c.fill();
     c.strokeStyle = '#2b2b3a'; c.lineWidth = 3; c.beginPath(); c.arc(0, -136, 10, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
     c.fillStyle = 'rgba(255,120,110,0.5)';
     c.beginPath(); c.arc(-19, -136, 6, 0, 7); c.arc(19, -136, 6, 0, 7); c.fill();
@@ -351,15 +433,64 @@ export class Scene {
       c.beginPath(); c.arc(ex, ey, 3.2 - ph * 1.8, 0, 7); c.fill();
     }
     c.globalAlpha = 1;
+    // wok pan grounding the flame heart: burner ring, pan, sizzling contents
+    c.save(); c.translate(fx, fy + 52);
+    c.fillStyle = 'rgba(0,0,0,0.4)'; c.beginPath(); c.ellipse(0, 34, 92, 13, 0, 0, 7); c.fill();
+    c.fillStyle = '#263238'; c.beginPath(); c.roundRect(-56, 16, 112, 20, 7); c.fill();
+    for (let i = 0; i < 9; i++) {
+      const bx = -44 + i * 11, bh = 13 + 7 * Math.abs(Math.sin(this.t * 12 + i * 2.1));
+      c.fillStyle = i % 2 ? '#ff9100' : '#ffb300'; c.globalAlpha = 0.9;
+      c.beginPath(); c.moveTo(bx - 6, 20); c.quadraticCurveTo(bx, 20 - bh, bx + 6, 20); c.fill();
+    }
+    c.globalAlpha = 1;
+    const pg = c.createLinearGradient(0, -16, 0, 24);
+    pg.addColorStop(0, '#546e7a'); pg.addColorStop(0.55, '#263238'); pg.addColorStop(1, '#10181d');
+    c.fillStyle = pg;
+    c.beginPath(); c.moveTo(-88, -12); c.quadraticCurveTo(-76, 22, 0, 25);
+    c.quadraticCurveTo(76, 22, 88, -12); c.quadraticCurveTo(0, 4, -88, -12); c.fill();
+    c.strokeStyle = '#90a4ae'; c.lineWidth = 4;
+    c.beginPath(); c.ellipse(0, -12, 88, 15, 0, 0, 7); c.stroke();
+    const cont = c.createRadialGradient(-18, -16, 6, 0, -12, 84);
+    cont.addColorStop(0, '#f0b45e'); cont.addColorStop(0.6, '#c65b2e'); cont.addColorStop(1, '#8a3b1e');
+    c.fillStyle = cont; c.beginPath(); c.ellipse(0, -12, 80, 13, 0, 0, 7); c.fill();
+    const bits2 = ['#e2483d', '#7fbf5a', '#f7c948', '#ff8c69', '#f3e5c3'];
+    for (let i = 0; i < 20; i++) {
+      const bx = Math.sin(i * 41.3) * 64, by = -12 + Math.cos(i * 27.7) * 8 + Math.sin(this.t * 8 + i) * 1.4;
+      c.fillStyle = bits2[i % bits2.length];
+      c.beginPath(); c.ellipse(bx, by, 6 + (i % 3) * 2, 3.6, i, 0, 7); c.fill();
+    }
+    c.strokeStyle = '#37474f'; c.lineWidth = 8; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-86, -8); c.lineTo(-124, 2); c.stroke();
+    c.beginPath(); c.moveTo(86, -8); c.lineTo(118, -1); c.stroke();
+    c.restore();
+    // ingredient tokens orbiting the flame heart
+    const toks = [['#e2483d', 0], ['#7fbf5a', 1], ['#f7c948', 2], ['#ff8c69', 3], ['#9bc53d', 4], ['#ef8fb5', 5]];
+    for (const [col, i] of toks) {
+      const a = this.t * 0.55 + i * (Math.PI * 2 / 6);
+      const tx = fx + Math.cos(a) * 94, ty = fy - 18 + Math.sin(a) * 58;
+      const sc = 0.78 + 0.3 * (Math.sin(a) * 0.5 + 0.5);
+      c.save(); c.translate(tx, ty); c.scale(sc, sc); c.rotate(Math.sin(a * 2) * 0.5);
+      c.fillStyle = 'rgba(12,12,30,0.72)'; c.beginPath(); c.arc(0, 0, 17, 0, 7); c.fill();
+      c.strokeStyle = 'rgba(255,207,92,0.65)'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 17, 0, 7); c.stroke();
+      c.fillStyle = col;
+      if (i % 3 === 0) { c.beginPath(); c.ellipse(0, 2, 6, 11, 0.6, 0, 7); c.fill();
+        c.fillStyle = '#2f7d46'; c.beginPath(); c.ellipse(5, -8, 5, 3, 0.6, 0, 7); c.fill(); }
+      else if (i % 3 === 1) { c.beginPath(); c.ellipse(0, 0, 11, 6.5, -0.5, 0, 7); c.fill();
+        c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 1.8;
+        c.beginPath(); c.moveTo(-8, 3); c.quadraticCurveTo(0, -3, 8, -4); c.stroke(); }
+      else { c.beginPath(); c.arc(0, 0, 8.5, 0, 7); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.55)'; c.beginPath(); c.arc(-3, -3, 3, 0, 7); c.fill(); }
+      c.restore();
+    }
     for (let i = 0; i < 7; i++) { const a = this.t * 0.7 + i * 0.9;
       c.globalAlpha = 0.16; c.fillStyle = '#e8f2f2';
       c.beginPath(); c.arc(fx + Math.cos(a) * 86, fy - 6 + Math.sin(a) * 58, 17, 0, 7); c.fill(); }
     c.globalAlpha = 1;
-    c.fillStyle = 'rgba(10,12,30,0.78)'; c.beginPath(); c.roundRect(fx - 62, fy + 62, 124, 30, 15); c.fill();
-    c.strokeStyle = 'rgba(255,207,92,0.7)'; c.lineWidth = 1.6; c.beginPath(); c.roundRect(fx - 62, fy + 62, 124, 30, 15); c.stroke();
+    c.fillStyle = 'rgba(10,12,30,0.78)'; c.beginPath(); c.roundRect(fx - 62, fy + 96, 124, 30, 15); c.fill();
+    c.strokeStyle = 'rgba(255,207,92,0.7)'; c.lineWidth = 1.6; c.beginPath(); c.roundRect(fx - 62, fy + 96, 124, 30, 15); c.stroke();
     c.fillStyle = '#fff3d6'; c.font = '900 17px "Trebuchet MS",sans-serif'; c.textAlign = 'center';
     c.shadowColor = '#ff6d00'; c.shadowBlur = 14;
-    c.fillText('WOK HEI', fx, fy + 83);
+    c.fillText('WOK HEI', fx, fy + 117);
     c.restore();
   }
   foreground(c) {

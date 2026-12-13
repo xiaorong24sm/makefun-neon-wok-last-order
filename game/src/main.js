@@ -25,7 +25,7 @@ let lastT = performance.now();
 (function loop(t) {
   const dt = Math.min(0.05, (t - lastT) / 1000); lastT = t;
   scene.heat = battle && screen === 'battle' ? battle.heat : 3;
-  scene.mode = (screen === 'battle' || screen === 'title') ? screen : 'bg';
+  scene.mode = screen;
   scene.frame(dt);
   requestAnimationFrame(loop);
 })(lastT);
@@ -158,7 +158,7 @@ function guestHTML(g, i) {
     (g.hates.length ? ` - <span class="hate">${g.hiddenHates ? 'Hates ???' : 'Hates ' + g.hates.join(' + ')}</span>` : '');
   const mood = g.gone ? 'calm' : pct >= 75 ? 'happy' : g.pat <= 4 ? 'angry' : pct < 35 ? 'hungry' : 'calm';
   return `<div class="guest ${i === target ? 'target' : ''} ${g.gone ? 'gone' : ''} ${g.fedThisTurn ? 'fed' : ''}" data-guest="${i}">
-    <div class="intent"><b>${intent[0]}</b><span class="sub">${intent[1]}</span><span class="patpill ${g.pat <= 4 ? 'low' : ''}">PATIENCE ${Math.max(0, g.pat)} - next: ${intent[1].toLowerCase()}</span></div>
+    <div class="intent"><b>${intent[0]}</b><span class="sub">${intent[1]}</span><span class="patpill ${g.pat <= 4 ? 'low' : ''}">PATIENCE ${Math.max(0, g.pat)}</span></div>
     <div class="gcard">${guestArt({ ...meta, id: g.id }, (g.id === 'king' || g.id === 'queen') ? 158 : 138, mood)}
       <h4>${esc(g.name)}</h4><div class="title">${esc(g.course || g.title)}</div>
       <div class="bowlbar"><i style="width:${pct}%"></i><span>APPETITE ${g.fed} / ${g.app}</span></div>
@@ -176,7 +176,7 @@ function battleHTML() {
     const inst = b.wok[i];
     if (!inst) return `<div class="slot">${slotLabels[i]}<br><span style="opacity:.65">empty</span></div>`;
     const c = cardOf(inst);
-    return `<div class="slot filled" data-wok="${i}" title="Click to take it back">${icon(c.icon, 40)}
+    return `<div class="slot filled" data-wok="${i}" title="Click to take it back">${icon(c.icon, 42)}
       <div class="sname">${esc(c.name)}</div><div class="sfeed">FEED ${feedOf(inst, run)}</div></div>`;
   }).join('');
   const heatCols = ['#42a5f5', '#42a5f5', '#ffb300', '#fb8c00', '#ff6d00', '#ff3d00', '#d50000', '#4a148c', '#212121'];
@@ -195,7 +195,7 @@ function battleHTML() {
   const chainStrip = `<div id="chainstrip"><span>WOK HEI CHAIN</span>${[0,1,2].map(i =>
     `<span class="pep ${i < b.wok.length ? 'on' : ''}">${icon('chili', 22)}</span>`).join('')}
     <span class="chainval">x${preview ? preview.chainMul.toFixed(2) : '1.00'}</span>
-    <span style="opacity:.85">HEAT x${preview ? preview.heatMul : '1.0'}</span></div>`;
+</div>`;
   return `<div class="screen">
     <div id="vignette-bad"></div>
     ${tut}
@@ -211,7 +211,7 @@ function battleHTML() {
         ${preview.notes.length ? `<span class="warn">${esc(preview.notes.join(' - '))}</span>` : ''}</div>`
         : `<div id="dishpreview">Play cards into the wok in order: <b>BASE - MAIN - FINISH</b>. Click a guest to target them.</div>`}
       <br><button class="btn red" id="servebtn" data-act="serve" ${b.wok.length ? '' : 'disabled'}>
-        SERVE THE DISH ${preview ? '(' + preview.value + ')' : ''}</button>
+        SERVE THE DISH</button>
     </div>
     <div id="energy"><div><b>${b.energy}</b><small>FIRE / ${b.maxEnergy}</small></div></div>
     <div class="pile" id="drawpile" data-act="deck" title="Draw pile - click to view your deck"><div><b>${b.draw.length}</b><small>DECK</small></div></div>
@@ -294,7 +294,7 @@ function overHTML() {
   const won = run.won, s = run.stats;
   const stars = won ? (run.rep >= 16 ? 3 : run.rep >= 8 ? 2 : 1) : 0;
   return `<div class="screen"><div class="centercol" style="justify-content:flex-start;padding-top:58px">
-    <div style="display:flex;align-items:center;gap:18px">${won ? guestArt({ ...GUEST.king, id: 'king' }, 86, 'happy') : ''}<div style="font-size:52px;line-height:1;color:#ffcf5c;text-shadow:0 0 30px rgba(255,184,77,.9)">${won ? '&#9733;'.repeat(stars) + '<span style="opacity:.3">' + '&#9733;'.repeat(3 - stars) + '</span>' : '&#9734;'}</div></div>
+    <div style="display:flex;align-items:center;gap:18px">${won ? guestArt({ ...GUEST.king, id: 'king' }, 106, 'happy') : ''}<div style="font-size:52px;line-height:1;color:#ffcf5c;text-shadow:0 0 30px rgba(255,184,77,.9)">${won ? '&#9733;'.repeat(stars) + '<span style="opacity:.3">' + '&#9733;'.repeat(3 - stars) + '</span>' : '&#9734;'}</div></div>
     <h2 class="screentitle" style="font-size:58px">${won ? 'LEGENDARY LAST ORDER' : 'THE LANTERNS GO OUT'}</h2>
     <p class="screensub" style="max-width:760px">${won
       ? 'The King of the Night Market sets down his chopsticks, closes his eyes, and smiles. Your stall becomes the story every night market tells.'
