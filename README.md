@@ -1,4 +1,4 @@
-# Neon Wok: Last Order - order is the weapon (64 cards, 18 relics, 15 floors, 15 customers)
+# Neon Wok: Last Order - order is the weapon (82 cards, 24 relics, 15 floors, 18 customers, 4 modes)
 
 [![make.fun bounty](https://make.fun/badge/best-roguelike-deckbuilder-game-20261212-1600.svg)](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261212-1600)
 [![rank](https://make.fun/badge/best-roguelike-deckbuilder-game-20261212-1600/xiaorong24sm/makefun-neon-wok-last-order/rank.svg)](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261212-1600)
@@ -26,24 +26,30 @@ Entered in the make.fun bounty
   intent bubbles (RUSH, HUNGRY, PICKY, HECKLING...) that fire at turn end.
   There is no blocking: fill the bowl before patience runs out, or they walk
   out and your reputation bleeds. Reputation is your life.
-- **Find the recipes.** Twelve hidden combinations (Mala Crayfish, Dan Dan
-  Fireworks, Truffle Gold Rice...) trigger named dishes with bonus feed.
+- **Find the recipes.** Sixteen hidden combinations (Mala Crayfish, Dan Dan
+  Fireworks, Truffle Gold Rice, Laksa Prawn Fire...) trigger named dishes with bonus feed.
 - **Cross the lane.** 15 rooms across three acts - stall battles, elite guests,
   supply shops, rest stools, night events - ending in the final room: the King
   of the Night Market, three courses deep, each with new tastes.
+- **Four modes.** Classic Night, Daily Stall (same date seed for every chef),
+  Endless Night (beat the King, then a hungrier night begins), and Boss Rush
+  (Inspector, Rival, Queen of the Lantern Lane and King back to back).
 
 Keys: `1`-`7` play a card, `Enter` serve, `E` end turn, arrows switch guest,
 `D` deck, `H` help, `M` mute. Runs auto-save; one night takes about 20 minutes.
 
 ## Content
 
-- 64 cards (36 ingredients, 16 techniques, 12 signature dishes;
-  34 common / 20 rare / 10 legendary), five tastes, four build flavours
-- 12 regular guests, 2 elites (a Michelin inspector with hidden dislikes, a
-  rival who heckles junk into your discard), and a three-course final boss
-- 18 relics that bend rules, 10 night events, card upgrades and removal
+- 82 cards (44 ingredients, 21 techniques, 17 signature dishes;
+  43 common / 28 rare / 11 legendary), five tastes, four build flavours
+- 14 regular guests, 3 elites (a Michelin inspector with hidden dislikes, a
+  rival who heckles junk into your discard, the Queen of the Lantern Lane),
+  and a three-course final boss - 18 customers in all
+- 24 relics that bend rules, 12 night events, 16 recipes, card upgrades and removal
+- Animated serve: flying plate, wok-toss ingredient arcs, confetti, chain-pitch
+  chimes, plate clink and a plucked pentatonic market loop, all procedural
 - Balance checked headlessly: greedy / noisy / archetype bots play full runs
-  in `tools/sim.mjs` (greedy win rate about 38% over 300 seeded runs)
+  in `tools/sim.mjs` (greedy win rate about 44% over 300 seeded runs)
 
 ## Tech
 
