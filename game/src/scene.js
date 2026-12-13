@@ -40,9 +40,14 @@ export class Scene {
     }
     this.sky(c, W, H); this.street(c, W, H); this.signs(c); if (this.mode === 'title') this.arch(c); this.lanterns(c);
     this.crowdLayer(c, dt);
+    const hz = c.createLinearGradient(0, 150, 0, 560);
+    hz.addColorStop(0, 'rgba(90,110,190,0)'); hz.addColorStop(0.55, 'rgba(90,110,190,0.10)'); hz.addColorStop(1, 'rgba(20,16,44,0)');
+    c.fillStyle = hz; c.fillRect(0, 150, W, 410);
     if (this.mode === 'battle' || this.mode === 'title') { this.stall(c); this.cook(c); this.wok(c, dt); }
+    else { c.save(); c.globalAlpha = 0.5; this.stall(c); this.cook(c); c.restore(); }
     if (this.mode === 'battle') this.serveArc(c);
     this.updateParticles(c, dt);
+    this.foreground(c);
     const vg = c.createRadialGradient(640, 340, 380, 640, 360, 860);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(4,6,18,0.55)');
     c.fillStyle = vg; c.fillRect(0, 0, W, H);
@@ -160,7 +165,11 @@ export class Scene {
       c.moveTo(56 + i * 52, 158); c.lineTo(108 + i * 52, 158); c.lineTo(96 + i * 52, 196); c.lineTo(44 + i * 52, 196);
       c.closePath(); c.fill();
     }
+    const canG = c.createLinearGradient(0, 158, 0, 200);
+    canG.addColorStop(0, 'rgba(255,255,255,0.22)'); canG.addColorStop(1, 'rgba(60,10,20,0.30)');
+    c.fillStyle = canG; c.beginPath(); c.moveTo(44, 196); c.lineTo(56, 158); c.lineTo(576, 158); c.lineTo(564, 196); c.closePath(); c.fill();
     c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(44, 188, 520, 10);
+    c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(310, 552, 300, 22, 0, 0, 7); c.fill();
     for (const x of [66, 542]) { c.fillStyle = '#5b4636'; c.fillRect(x, 196, 10, 300); }
     // string bulbs under canopy
     for (let i = 0; i < 9; i++) {
@@ -196,12 +205,18 @@ export class Scene {
     c.scale(1 + toss * 0.06, squash);
     // body: shirt + apron
     c.fillStyle = '#2ec4b6'; c.beginPath(); c.roundRect(-40, -118, 80, 122, 26); c.fill();
+    const cg2 = c.createLinearGradient(-40, -118, 40, 4);
+    cg2.addColorStop(0, 'rgba(255,255,255,0.30)'); cg2.addColorStop(0.5, 'rgba(255,255,255,0)'); cg2.addColorStop(1, 'rgba(0,40,40,0.34)');
+    c.fillStyle = cg2; c.beginPath(); c.roundRect(-40, -118, 80, 122, 26); c.fill();
     c.fillStyle = '#f6efe0'; c.beginPath(); c.roundRect(-30, -102, 60, 104, 12); c.fill();
     c.fillStyle = '#d93a2b'; c.fillRect(-30, -102, 60, 10);
     c.fillStyle = '#8a6d4b'; c.font = '900 13px "Trebuchet MS",sans-serif'; c.textAlign = 'center';
     c.fillText('CHEF', 0, -62);
     // head
-    c.fillStyle = '#f2c9a0'; c.beginPath(); c.arc(0, -146, 31, 0, 7); c.fill();
+    const sk = c.createRadialGradient(-11, -158, 6, 0, -146, 38);
+    sk.addColorStop(0, '#ffe3c2'); sk.addColorStop(0.55, '#f2c9a0'); sk.addColorStop(1, '#d99a68');
+    c.fillStyle = sk; c.beginPath(); c.arc(0, -146, 31, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(255,184,77,0.8)'; c.lineWidth = 3; c.beginPath(); c.arc(0, -146, 30, -0.9, 0.7); c.stroke();
     c.fillStyle = '#d93a2b'; c.beginPath(); c.arc(0, -158, 32, Math.PI, 0); c.fill(); // headscarf
     c.fillRect(-32, -162, 64, 10);
     c.beginPath(); c.moveTo(26, -160); c.lineTo(46, -146 + Math.sin(this.t * 3) * 3); c.lineTo(28, -142); c.fill();
@@ -345,6 +360,24 @@ export class Scene {
     c.fillStyle = '#fff3d6'; c.font = '900 17px "Trebuchet MS",sans-serif'; c.textAlign = 'center';
     c.shadowColor = '#ff6d00'; c.shadowBlur = 14;
     c.fillText('WOK HEI', fx, fy + 83);
+    c.restore();
+  }
+  foreground(c) {
+    // Out-of-focus lanterns framing the shot: depth cue, kept at the edges.
+    c.save();
+    const blobs = [[-30, 120, 74, '255,90,70'], [1310, 190, 88, '255,120,80'], [-46, 560, 96, '255,150,80'], [1330, 620, 78, '255,90,90']];
+    for (const [x, y, r, col] of blobs) {
+      const g = c.createRadialGradient(x, y, 4, x, y, r);
+      g.addColorStop(0, `rgba(${col},0.34)`); g.addColorStop(0.62, `rgba(${col},0.13)`); g.addColorStop(1, `rgba(${col},0)`);
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+      c.globalAlpha = 0.20; c.fillStyle = '#d93a2b';
+      c.beginPath(); c.ellipse(x, y, r * 0.42, r * 0.52, 0, 0, 7); c.fill(); c.globalAlpha = 1;
+    }
+    // warm light pool spilling from the stall onto wet stone
+    const pool = c.createRadialGradient(350, 560, 30, 350, 560, 430);
+    pool.addColorStop(0, 'rgba(255,170,80,0.20)'); pool.addColorStop(1, 'rgba(255,170,80,0)');
+    c.fillStyle = pool; c.save(); c.translate(350, 560); c.scale(1, 0.34); c.translate(-350, -560);
+    c.beginPath(); c.arc(350, 560, 430, 0, 7); c.fill(); c.restore();
     c.restore();
   }
   updateParticles(c, dt) {

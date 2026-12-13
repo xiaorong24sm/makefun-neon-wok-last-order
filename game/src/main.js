@@ -137,7 +137,7 @@ function mapHTML() {
       title="${label}">${icon(ic, n.type === 'boss' ? 62 : 42)}<small>${n.type === 'boss' ? 'KING OF THE NIGHT MARKET' : label}</small></div>`;
   }
   const acts = [[2, 'ACT I - LANTERN LANE'], [7, 'ACT II - SMOKE ALLEY'], [12, 'ACT III - THE LAST STRETCH']]
-    .map(([l, t]) => `<div class="actlabel" style="left:${60 + l * (W - 120) / 14}px;top:12px">${t}</div>`).join('');
+    .map(([l, t]) => `<div class="actlabel" style="left:${60 + l * (W - 120) / 14}px;top:38px">${t}</div>`).join('');
   return `<div class="screen"><div style="padding-top:62px">
     <h2 class="screentitle">THE NIGHT MARKET</h2>
     <p class="screensub">Pick the next room. The lane ends at the final room: the King of the Night Market, three courses deep.</p>

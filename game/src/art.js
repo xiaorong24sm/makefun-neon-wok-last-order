@@ -55,16 +55,16 @@ const P = {
   battle:'<path d="M10 34h60c-3 20-16 30-30 30S13 54 10 34z" fill="#f6efe0"/><ellipse cx="40" cy="34" rx="30" ry="7" fill="#e8a34d"/><path d="M30 22c0-6 6-6 6-12M46 22c0-6 6-6 6-12" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>',
 };
 export function icon(name, size = 64) {
-  return `<svg width="${size}" height="${size}" viewBox="0 0 80 80" aria-hidden="true"><ellipse cx="40" cy="72" rx="24" ry="5" fill="rgba(51,36,26,.20)"/>${P[name] || P.star}<ellipse cx="29" cy="22" rx="17" ry="9" fill="rgba(255,255,255,.20)" transform="rotate(-24 29 22)"/></svg>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 80 80" aria-hidden="true"><defs><radialGradient id="iv-${name}" cx="34%" cy="24%" r="82%"><stop offset="0%" stop-color="#fff" stop-opacity=".38"/><stop offset="46%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#2a1408" stop-opacity=".30"/></radialGradient></defs><ellipse cx="40" cy="72" rx="25" ry="5.5" fill="rgba(51,36,26,.28)"/><g style="filter:drop-shadow(0 3px 3px rgba(51,36,26,.35))">${P[name] || P.star}</g><rect x="4" y="4" width="72" height="70" rx="18" fill="url(#iv-${name})" pointer-events="none"/><ellipse cx="28" cy="20" rx="16" ry="8" fill="rgba(255,255,255,.24)" transform="rotate(-24 28 20)"/></svg>`;
 }
 export function guestArt(g, size = 108, mood = 'calm') {
   const face = mood === 'happy'
     ? '<path d="M42 50q5-6 10 0M68 50q5-6 10 0" stroke="#26222e" stroke-width="3.6" fill="none" stroke-linecap="round"/><path d="M46 68c8 9 20 9 28 0c-3 10-25 10-28 0z" fill="#7e2a1e"/><ellipse cx="36" cy="64" rx="8" ry="5" fill="rgba(255,120,110,.55)"/><ellipse cx="84" cy="64" rx="8" ry="5" fill="rgba(255,120,110,.55)"/>'
     : mood === 'angry'
-    ? '<path d="M40 44l13 6M80 44l-13 6" stroke="#26222e" stroke-width="4" stroke-linecap="round"/><circle cx="47" cy="56" r="3.6" fill="#26222e"/><circle cx="73" cy="56" r="3.6" fill="#26222e"/><path d="M50 76c6-5 14-5 20 0" stroke="#26222e" stroke-width="3.6" fill="none" stroke-linecap="round"/>'
+    ? '<path d="M40 44l13 6M80 44l-13 6" stroke="#26222e" stroke-width="4" stroke-linecap="round"/><circle cx="47" cy="56" r="3.8" fill="#26222e"/><circle cx="73" cy="56" r="3.8" fill="#26222e"/><circle cx="48.4" cy="54.6" r="1.2" fill="#fff"/><circle cx="74.4" cy="54.6" r="1.2" fill="#fff"/><path d="M50 76c6-5 14-5 20 0" stroke="#26222e" stroke-width="3.6" fill="none" stroke-linecap="round"/>'
     : mood === 'hungry'
-    ? '<circle cx="47" cy="54" r="4.4" fill="#26222e"/><circle cx="73" cy="54" r="4.4" fill="#26222e"/><ellipse cx="60" cy="72" rx="7" ry="9" fill="#7e2a1e"/>'
-    : '<circle cx="47" cy="55" r="3.6" fill="#26222e"/><circle cx="73" cy="55" r="3.6" fill="#26222e"/><path d="M48 72c7 6 17 6 24 0" stroke="#26222e" stroke-width="3.6" fill="none" stroke-linecap="round"/>';
+    ? '<circle cx="47" cy="54" r="4.6" fill="#26222e"/><circle cx="73" cy="54" r="4.6" fill="#26222e"/><circle cx="48.6" cy="52.4" r="1.5" fill="#fff"/><circle cx="74.6" cy="52.4" r="1.5" fill="#fff"/><ellipse cx="60" cy="72" rx="7" ry="9" fill="#7e2a1e"/>'
+    : '<circle cx="47" cy="55" r="3.8" fill="#26222e"/><circle cx="73" cy="55" r="3.8" fill="#26222e"/><circle cx="48.4" cy="53.6" r="1.2" fill="#fff"/><circle cx="74.4" cy="53.6" r="1.2" fill="#fff"/><path d="M48 72c7 6 17 6 24 0" stroke="#26222e" stroke-width="3.6" fill="none" stroke-linecap="round"/>';
   const acc = {
     tie: '<path d="M60 96l-6 26 6 10 6-10z" fill="#d93a2b"/>',
     glasses: '<g stroke="#22222e" stroke-width="3.4" fill="none"><circle cx="46" cy="52" r="11"/><circle cx="74" cy="52" r="11"/><path d="M57 52h6"/></g>',
@@ -79,9 +79,15 @@ export function guestArt(g, size = 108, mood = 'calm') {
   const royal = (g.id === 'king' || g.id === 'queen')
     ? '<path d="M92 104l14-34" stroke="#c99327" stroke-width="5" stroke-linecap="round"/><circle cx="108" cy="64" r="8" fill="#ffcf5c"/><circle cx="108" cy="64" r="3.4" fill="#d93a2b"/><path d="M30 98c10 8 50 8 60 0l-4 12c-16 6-36 6-52 0z" fill="rgba(255,207,92,.85)"/>'
     : '';
+  const uid = (g.id || 'guest') + '-' + mood;
   return `<svg width="${size}" height="${size * 1.08}" viewBox="0 0 120 130" aria-hidden="true">
+    <defs>
+      <radialGradient id="skin-${uid}" cx="38%" cy="28%" r="85%"><stop offset="0%" stop-color="#fff" stop-opacity=".34"/><stop offset="45%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#7a3c14" stop-opacity=".30"/></radialGradient>
+      <linearGradient id="shirt-${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff" stop-opacity=".30"/><stop offset="42%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".34"/></linearGradient>
+      <linearGradient id="hair-${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff" stop-opacity=".26"/><stop offset="45%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".36"/></linearGradient>
+    </defs>
     <ellipse cx="60" cy="126" rx="42" ry="6" fill="rgba(0,0,0,.35)"/>
-    <path d="M18 130c2-30 18-42 42-42s40 12 42 42z" fill="${g.shirt}" stroke="rgba(10,10,24,.45)" stroke-width="2.4"/>
+    <path d="M18 130c2-30 18-42 42-42s40 12 42 42z" fill="${g.shirt}"/><path d="M18 130c2-30 18-42 42-42s40 12 42 42z" fill="url(#shirt-${uid})" stroke="rgba(10,10,24,.45)" stroke-width="2.4"/>
     <path d="M18 130c2-30 18-42 42-42v42z" fill="rgba(255,255,255,.10)"/>
     <path d="M48 92h24l-12 16z" fill="rgba(255,255,255,.35)"/>
     <path d="M60 108v22M44 116h10M66 116h10" stroke="rgba(0,0,0,.28)" stroke-width="3" stroke-linecap="round"/>
@@ -89,12 +95,16 @@ export function guestArt(g, size = 108, mood = 'calm') {
     <rect x="50" y="80" width="20" height="16" rx="6" fill="${g.skin}"/>
     <circle cx="27" cy="56" r="7" fill="${g.skin}"/><circle cx="93" cy="56" r="7" fill="${g.skin}"/>
     <circle cx="27" cy="56" r="3" fill="rgba(0,0,0,.14)"/><circle cx="93" cy="56" r="3" fill="rgba(0,0,0,.14)"/>
-    <circle cx="60" cy="54" r="34" fill="${g.skin}" stroke="rgba(90,50,30,.35)" stroke-width="2"/>
+    <circle cx="60" cy="54" r="34" fill="${g.skin}"/><circle cx="60" cy="54" r="34" fill="url(#skin-${uid})" stroke="rgba(90,50,30,.35)" stroke-width="2"/>
     <ellipse cx="46" cy="40" rx="15" ry="10" fill="rgba(255,255,255,.20)"/>
-    <path d="M26 52a34 32 0 0 1 68 0c-8-16-20-22-34-22S34 36 26 52z" fill="${g.hair}"/>
+    <path d="M26 52a34 32 0 0 1 68 0c-8-16-20-22-34-22S34 36 26 52z" fill="${g.hair}"/><path d="M26 52a34 32 0 0 1 68 0c-8-16-20-22-34-22S34 36 26 52z" fill="url(#hair-${uid})"/>
     <path d="M34 38c8-8 18-11 28-10M40 32c7-5 15-7 24-6" stroke="rgba(255,255,255,.30)" stroke-width="3" fill="none" stroke-linecap="round"/>
     <path d="M38 46q9-5 17-1M65 45q8-4 17 1" stroke="rgba(38,34,46,.75)" stroke-width="3.2" fill="none" stroke-linecap="round"/>
     <path d="M60 58q3 6-1 9" stroke="rgba(120,70,40,.65)" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    <path d="M34 104c4 8 4 17 1 26M86 104c-4 8-4 17-1 26" stroke="rgba(0,0,0,.20)" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M88 34a34 34 0 0 1 5 34" stroke="rgba(255,184,77,.85)" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+    <path d="M31 36a34 34 0 0 0-4 30" stroke="rgba(140,200,255,.55)" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    <ellipse cx="60" cy="88" rx="17" ry="6" fill="rgba(120,60,30,.22)"/>
     ${face}
     ${drunk}${royal}${acc}</svg>`;
 }
