@@ -55,7 +55,11 @@ const P = {
   battle:'<path d="M10 34h60c-3 20-16 30-30 30S13 54 10 34z" fill="#f6efe0"/><ellipse cx="40" cy="34" rx="30" ry="7" fill="#e8a34d"/><path d="M30 22c0-6 6-6 6-12M46 22c0-6 6-6 6-12" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>',
 };
 export function icon(name, size = 64) {
-  return `<svg width="${size}" height="${size}" viewBox="0 0 80 80" aria-hidden="true"><defs><radialGradient id="iv-${name}" cx="34%" cy="24%" r="82%"><stop offset="0%" stop-color="#fff" stop-opacity=".38"/><stop offset="46%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#2a1408" stop-opacity=".30"/></radialGradient></defs><ellipse cx="40" cy="72" rx="25" ry="5.5" fill="rgba(51,36,26,.28)"/><g style="filter:drop-shadow(0 3px 3px rgba(51,36,26,.35))">${P[name] || P.star}</g><rect x="4" y="4" width="72" height="70" rx="18" fill="url(#iv-${name})" pointer-events="none"/><ellipse cx="28" cy="20" rx="16" ry="8" fill="rgba(255,255,255,.24)" transform="rotate(-24 28 20)"/></svg>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 80 80" aria-hidden="true"><defs><radialGradient id="iv-${name}" cx="34%" cy="24%" r="82%"><stop offset="0%" stop-color="#fff" stop-opacity=".38"/><stop offset="46%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#2a1408" stop-opacity=".30"/></radialGradient></defs><ellipse cx="40" cy="72" rx="25" ry="5.5" fill="rgba(51,36,26,.28)"/>
+<ellipse cx="40" cy="68" rx="31" ry="7.5" fill="rgba(255,248,234,.55)"/>
+<ellipse cx="40" cy="67" rx="31" ry="7.5" fill="none" stroke="rgba(138,109,75,.45)" stroke-width="1.6"/>
+<circle cx="18" cy="62" r="2.2" fill="#58b368"/><circle cx="63" cy="60" r="2.2" fill="#d93a2b"/>
+<circle cx="58" cy="66" r="1.8" fill="#f7c948"/><circle cx="23" cy="67" r="1.8" fill="#f7c948"/><g style="filter:drop-shadow(0 3px 3px rgba(51,36,26,.35))">${P[name] || P.star}</g><rect x="4" y="4" width="72" height="70" rx="18" fill="url(#iv-${name})" pointer-events="none"/><ellipse cx="28" cy="20" rx="16" ry="8" fill="rgba(255,255,255,.24)" transform="rotate(-24 28 20)"/></svg>`;
 }
 export function guestArt(g, size = 108, mood = 'calm') {
   const face = mood === 'happy'
@@ -90,6 +94,11 @@ export function guestArt(g, size = 108, mood = 'calm') {
     <path d="M18 130c2-30 18-42 42-42s40 12 42 42z" fill="${g.shirt}"/><path d="M18 130c2-30 18-42 42-42s40 12 42 42z" fill="url(#shirt-${uid})" stroke="rgba(10,10,24,.45)" stroke-width="2.4"/>
     <path d="M18 130c2-30 18-42 42-42v42z" fill="rgba(255,255,255,.10)"/>
     <path d="M48 92h24l-12 16z" fill="rgba(255,255,255,.35)"/>
+    <path d="M22 104c-7 8-9 17-7 26M98 104c7 8 9 17 7 26" stroke="${g.shirt}" stroke-width="13" fill="none" stroke-linecap="round"/>
+    <circle cx="16" cy="130" r="7" fill="${g.skin}"/><circle cx="104" cy="130" r="7" fill="${g.skin}"/>
+    <path d="M42 90c10 9 26 9 36 0" stroke="rgba(255,207,92,.8)" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+    <circle cx="60" cy="103" r="5" fill="#ffcf5c"/><circle cx="60" cy="103" r="2.2" fill="#d93a2b"/>
+    <circle cx="26" cy="66" r="3" fill="#ffcf5c"/><circle cx="94" cy="66" r="3" fill="#ffcf5c"/>
     <path d="M60 108v22M44 116h10M66 116h10" stroke="rgba(0,0,0,.28)" stroke-width="3" stroke-linecap="round"/>
     <circle cx="60" cy="114" r="2.6" fill="rgba(255,255,255,.75)"/><circle cx="60" cy="124" r="2.6" fill="rgba(255,255,255,.75)"/>
     <rect x="50" y="80" width="20" height="16" rx="6" fill="${g.skin}"/>
@@ -99,6 +108,8 @@ export function guestArt(g, size = 108, mood = 'calm') {
     <ellipse cx="46" cy="40" rx="15" ry="10" fill="rgba(255,255,255,.20)"/>
     <path d="M26 52a34 32 0 0 1 68 0c-8-16-20-22-34-22S34 36 26 52z" fill="${g.hair}"/><path d="M26 52a34 32 0 0 1 68 0c-8-16-20-22-34-22S34 36 26 52z" fill="url(#hair-${uid})"/>
     <path d="M34 38c8-8 18-11 28-10M40 32c7-5 15-7 24-6" stroke="rgba(255,255,255,.30)" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M30 44c6-9 15-14 26-15M90 44c-6-9-15-14-26-15M38 34c7-6 15-8 24-7" stroke="rgba(0,0,0,.28)" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    <ellipse cx="38" cy="66" rx="7" ry="4.4" fill="rgba(255,140,120,.35)"/><ellipse cx="82" cy="66" rx="7" ry="4.4" fill="rgba(255,140,120,.35)"/>
     <path d="M38 46q9-5 17-1M65 45q8-4 17 1" stroke="rgba(38,34,46,.75)" stroke-width="3.2" fill="none" stroke-linecap="round"/>
     <path d="M60 58q3 6-1 9" stroke="rgba(120,70,40,.65)" stroke-width="2.6" fill="none" stroke-linecap="round"/>
     <path d="M34 104c4 8 4 17 1 26M86 104c-4 8-4 17-1 26" stroke="rgba(0,0,0,.20)" stroke-width="3" fill="none" stroke-linecap="round"/>
