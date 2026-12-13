@@ -1,4 +1,4 @@
-# Neon Wok: Last Order
+# Neon Wok: Last Order - order is the weapon (64 cards, 18 relics, 15 floors, 15 customers)
 
 [![make.fun bounty](https://make.fun/badge/best-roguelike-deckbuilder-game-20261212-1600.svg)](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261212-1600)
 [![rank](https://make.fun/badge/best-roguelike-deckbuilder-game-20261212-1600/xiaorong24sm/makefun-neon-wok-last-order/rank.svg)](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261212-1600)
