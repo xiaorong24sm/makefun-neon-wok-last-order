@@ -10,6 +10,7 @@ export class Scene {
   constructor(canvas) {
     this.cv = canvas; this.ctx = canvas.getContext('2d');
     this.particles = []; this.t = 0; this.heat = 1; this.toss = 0; this.shake = 0;
+    this.reduced = false; this.particleScale = 1; this.hitStop = 0; // comfort settings (main.js)
     this.mode = 'battle'; this.stars = [];
     for (let i = 0; i < 90; i++) this.stars.push([Math.random() * 1280, Math.random() * 240, Math.random() * 1.6 + 0.4]);
     this.crowd = Array.from({ length: 14 }, (_, i) => ({ x: (i * 97) % 1280, s: 0.7 + (i % 5) * 0.12, v: 6 + (i % 4) * 3, ph: i * 1.7 }));
@@ -51,13 +52,13 @@ export class Scene {
       const lx = 352 / 2, ly = 392 / 2, r = 300 + bucket * 42;
       const rg = g.createRadialGradient(lx, ly, 10, lx, ly, r);
       rg.addColorStop(0, 'rgb(255,247,230)');
-      rg.addColorStop(0.38, 'rgb(224,212,205)');
-      rg.addColorStop(0.72, 'rgb(168,166,196)');
-      rg.addColorStop(1, 'rgb(104,112,156)');
+      rg.addColorStop(0.38, 'rgb(240,230,220)');
+      rg.addColorStop(0.72, 'rgb(202,200,226)');
+      rg.addColorStop(1, 'rgb(156,162,204)'); // floor lifted: corners stay night-blue, never dead black
       g.fillStyle = rg; g.fillRect(0, 0, 640, 360);
       const top = g.createLinearGradient(0, 0, 0, 360);
-      top.addColorStop(0, 'rgba(70,80,130,0.55)'); top.addColorStop(0.34, 'rgba(70,80,130,0)');
-      top.addColorStop(1, 'rgba(40,36,80,0.35)');
+      top.addColorStop(0, 'rgba(70,80,130,0.28)'); top.addColorStop(0.34, 'rgba(70,80,130,0)');
+      top.addColorStop(1, 'rgba(40,36,80,0.16)');
       g.fillStyle = top; g.fillRect(0, 0, 640, 360);
       this.lightmap = lm;
     }
@@ -73,6 +74,7 @@ export class Scene {
     c.fillStyle = hz; c.fillRect(0, 120, 1280, 460);
   }
   burst(x, y, n, color, speed = 160, life = 0.7, size = 4, grav = -60) {
+    n = Math.round(n * this.particleScale);
     if (this.particles.length > 420) this.particles.splice(0, this.particles.length - 420);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = speed * (0.3 + Math.random() * 0.9);
@@ -81,6 +83,8 @@ export class Scene {
     }
   }
   confetti(x, y, n = 18) {
+    n = Math.round(n * this.particleScale);
+    if (this.particles.length > 420) this.particles.splice(0, this.particles.length - 420);
     const cols = ['#ffcf5c', '#ff4d6d', '#2ec4b6', '#8fe3a8', '#ffb84d'];
     for (let i = 0; i < n; i++) {
       const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.7, v = 190 + Math.random() * 220;
@@ -90,13 +94,18 @@ export class Scene {
     }
   }
   steam(x, y, n = 3) {
+    n = Math.max(1, Math.round(n * this.particleScale));
     if (this.particles.length > 420) return;
     for (let i = 0; i < n; i++) this.particles.push({ x: x + (Math.random() - 0.5) * 90, y,
       vx: (Math.random() - 0.5) * 24, vy: -46 - Math.random() * 40, life: 1.6, max: 1.6,
       color: 'rgba(235,242,245,0.5)', size: 13 + Math.random() * 16, grav: -14, puff: true });
   }
   frame(dt) {
-    this.t += dt;
+    // Hit-stop: big moments freeze the scene (not the HUD, not input) for
+    // 60-90ms. Rules, timing and hitboxes are untouched; reduced motion skips it.
+    let pdt = dt;
+    if (this.hitStop > 0) { this.hitStop = Math.max(0, this.hitStop - dt); pdt = 0; }
+    this.t += pdt === 0 ? 0 : this.reduced ? dt * 0.55 : dt;
     const c = this.ctx, W = 1280, H = 720;
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     c.save();
@@ -107,19 +116,19 @@ export class Scene {
     }
     // --- far layer: sky, rooftops, dim signs, lantern strings, crowd ---
     this.sky(c, W, H); this.street(c, W, H); this.signs(c); this.lanterns(c);
-    if (this.mode === 'title') this.crowdLayer(c, dt);
-    this.haze(c, 0.17);
+    if (this.mode === 'title') this.crowdLayer(c, this.reduced ? dt * 0.25 : dt);
+    this.haze(c, 0.10);
     // --- mid layer: arch, back stalls, lane furniture ---
     if (this.mode === 'title') this.arch(c);
     this.backStalls(c);
     if (this.mode === 'battle') this.laneProps(c);
     else if (this.mode !== 'map' && this.mode !== 'title') {
-      c.save(); c.globalAlpha = 0.88; c.translate(0, 44); this.laneProps(c); c.restore();
+      c.save(); c.globalAlpha = 0.8; c.translate(0, 44); this.laneProps(c); c.restore();
     }
-    this.haze(c, 0.07);
+    this.haze(c, 0.045);
     // --- near layer: the stall, the chef, the wok (key light lives here) ---
-    if (this.mode === 'battle' || this.mode === 'title') { this.stall(c); this.cook(c); this.wok(c, dt); }
-    else if (this.mode !== 'map') { c.save(); c.globalAlpha = 0.88; c.translate(0, 44); this.stall(c); this.cook(c); c.restore(); }
+    if (this.mode === 'battle' || this.mode === 'title') { this.stall(c); this.cook(c); this.wok(c, pdt); this.counterFront(c); }
+    else if (this.mode !== 'map') { c.save(); c.globalAlpha = 0.85; c.translate(0, 44); this.stall(c); this.cook(c); this.counterFront(c); c.restore(); }
     if (this.mode === 'battle') this.serveArc(c);
     // --- lighting pass: multiply lightmap, then additive focal glow ---
     this.applyLightmap(c);
@@ -130,42 +139,42 @@ export class Scene {
       this.glow(c, 825, 258 + Math.sin(this.t * 3) * 5, 150, '255,140,50', 0.26); // focal 2: flame heart
     if (this.mode === 'title')
       this.glow(c, 820, 281, 190, '255,170,80', 0.16); // focal 3: arch sign
-    this.updateParticles(c, dt);
+    this.updateParticles(c, pdt);
     this.foreground(c);
     // vignette centred toward the key light, plus a top falloff for the HUD
     const vg = c.createRadialGradient(520, 350, 360, 640, 360, 880);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.72, 'rgba(4,6,18,0.18)');
-    vg.addColorStop(1, 'rgba(3,4,14,0.62)');
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.72, 'rgba(4,6,18,0.08)');
+    vg.addColorStop(1, 'rgba(3,4,14,0.34)');
     c.fillStyle = vg; c.fillRect(0, 0, W, H);
     const top = c.createLinearGradient(0, 0, 0, 92);
-    top.addColorStop(0, 'rgba(3,4,14,0.5)'); top.addColorStop(1, 'rgba(3,4,14,0)');
+    top.addColorStop(0, 'rgba(3,4,14,0.32)'); top.addColorStop(1, 'rgba(3,4,14,0)');
     c.fillStyle = top; c.fillRect(0, 0, W, 92);
     c.restore();
   }
   sky(c, W, H) {
     const g = c.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#0a0e24'); g.addColorStop(0.42, '#1c2044'); g.addColorStop(0.7, '#3d2742'); g.addColorStop(1, '#20162c');
+    g.addColorStop(0, '#141a42'); g.addColorStop(0.42, '#2c2e5c'); g.addColorStop(0.7, '#5c3550'); g.addColorStop(1, '#3a2440');
     c.fillStyle = g; c.fillRect(0, 0, W, H);
     if (this.mode === 'title') { c.fillStyle = 'rgba(245,236,215,0.14)'; c.beginPath(); c.arc(640, 104, 58, 0, 7); c.fill(); c.fillStyle = '#f5ecd7'; c.beginPath(); c.arc(640, 104, 27, 0, 7); c.fill(); }
     c.fillStyle = 'rgba(255,255,255,0.75)';
     for (const [x, y, r] of this.stars) { c.globalAlpha = 0.35 + 0.4 * Math.abs(Math.sin(this.t + x)); c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
     c.globalAlpha = 1;
     // far rooftops
-    c.fillStyle = '#141832';
+    c.fillStyle = '#232850';
     const roofs = [[0,190,180],[150,150,150],[290,205,190],[460,140,160],[600,185,210],[790,145,170],[940,200,180],[1100,160,190]];
     for (const [x, y, w] of roofs) { c.fillRect(x, y, w, 400); c.beginPath(); c.moveTo(x - 8, y); c.lineTo(x + w / 2, y - 34); c.lineTo(x + w + 8, y); c.fill(); }
-    c.fillStyle = 'rgba(255,196,96,0.34)';
+    c.fillStyle = 'rgba(255,196,96,0.55)';
     for (let i = 0; i < 22; i++) { const x = (i * 173) % 1260 + 8, y = 190 + (i * 67) % 210; if ((i * 7) % 3) c.fillRect(x, y, 6, 9); }
   }
   street(c, W, H) {
     const g = c.createLinearGradient(0, 470, 0, H);
-    g.addColorStop(0, '#241b33'); g.addColorStop(1, '#120e1e');
+    g.addColorStop(0, '#382a4c'); g.addColorStop(1, '#221a36');
     c.fillStyle = g; c.fillRect(0, 470, W, H - 470);
     // wet reflections: smeared neon streaks
     const streaks = [['#ff4d6d', 150], ['#2ec4b6', 380], ['#ffb84d', 640], ['#ff4d6d', 900], ['#2ec4b6', 1120]];
     for (const [col, x] of streaks) {
       const rg = c.createLinearGradient(0, 480, 0, 700);
-      rg.addColorStop(0, col + '55'); rg.addColorStop(1, col + '00');
+      rg.addColorStop(0, col + '80'); rg.addColorStop(1, col + '00');
       c.fillStyle = rg;
       for (let i = 0; i < 9; i++) { const w = 26 - i * 2 + Math.sin(this.t * 2 + i + x) * 4;
         c.fillRect(x - w / 2 + Math.sin(i * 2.4 + x) * 7, 486 + i * 24, w, 13); }
@@ -176,8 +185,7 @@ export class Scene {
   signs(c) {
     // Background signage stays dim and at the edges so UI subjects own the frame.
     const all = [
-      ['TEA', 1120, 250, '#ffb84d', 22], ['MALA', 1106, 404, '#ff4d6d', 22],
-      ['BBQ', 96, 262, '#2ec4b6', 20], ['DUMPLING', 118, 352, '#ffb84d', 17]];
+      ['TEA', 1120, 250, '#ffb84d', 22], ['MALA', 1106, 404, '#ff4d6d', 22]]; // left side is the stall + WOK sign now
     const signs = this.mode === 'title' ? all : [];
     c.textAlign = 'center';
     for (const [txt, x, y, col, size] of signs) {
@@ -192,7 +200,7 @@ export class Scene {
     }
   }
   lanterns(c) {
-    c.save(); c.globalAlpha = this.mode === 'title' ? 1 : 0.5;
+    c.save(); c.globalAlpha = this.mode === 'title' ? 1 : 0.88;
     for (let row = 0; row < (this.mode === 'title' ? 2 : 1); row++) {
       const y0 = 34 + row * 58, sag = 42 - row * 8;
       c.strokeStyle = 'rgba(20,16,30,0.8)'; c.lineWidth = 2.5; c.beginPath();
@@ -280,8 +288,14 @@ export class Scene {
     c.restore();
   }
   stall(c) {
-    // canopy
     c.save();
+    // warm stall light the chef stands in: separates figure from lane
+    // without a cut-out halo, and pools on the counter
+    const sg = c.createRadialGradient(290, 350, 30, 290, 350, 360);
+    sg.addColorStop(0, 'rgba(255,176,92,0.20)'); sg.addColorStop(0.6, 'rgba(255,150,80,0.08)');
+    sg.addColorStop(1, 'rgba(255,150,80,0)');
+    c.fillStyle = sg; c.fillRect(-70, -10, 720, 720);
+    // canopy
     for (let i = 0; i < 10; i++) {
       c.fillStyle = i % 2 ? '#c93b4a' : '#f3e5c3';
       c.beginPath();
@@ -310,6 +324,39 @@ export class Scene {
     // ingredient crates on counter ends
     this.crate(c, 62, 428, ['#e2483d', '#f7c948', '#7fbf5a']);
     this.crate(c, 486, 428, ['#ff8c69', '#e9c46a', '#9bc53d']);
+    // vertical neon sign hanging off the left pole
+    c.save();
+    c.shadowColor = '#ff4d6d'; c.shadowBlur = 16;
+    c.fillStyle = '#4a1020'; c.beginPath(); c.roundRect(24, 212, 36, 122, 9); c.fill();
+    c.strokeStyle = '#ff4d6d'; c.lineWidth = 2.4; c.beginPath(); c.roundRect(24, 212, 36, 122, 9); c.stroke();
+    c.shadowBlur = 10; c.fillStyle = '#ffe9b0'; c.textAlign = 'center';
+    c.font = '900 24px "Trebuchet MS",sans-serif';
+    c.fillText('W', 42, 248); c.fillText('O', 42, 282); c.fillText('K', 42, 316);
+    c.restore();
+    c.restore();
+  }
+  counterFront(c) {
+    // Counter front drawn OVER the chef's waist: she stands behind the
+    // stall counter, in the scene, instead of floating in front of it.
+    c.save();
+    const g = c.createLinearGradient(0, 486, 0, 562);
+    g.addColorStop(0, '#8fa8b5'); g.addColorStop(0.14, '#607d8b'); g.addColorStop(1, '#2c3e4a');
+    c.fillStyle = g; c.beginPath(); c.roundRect(36, 486, 568, 76, 10); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(44, 490, 552, 5);
+    c.fillStyle = 'rgba(255,176,92,0.20)'; c.fillRect(44, 496, 552, 10); // flame light on steel
+    c.strokeStyle = 'rgba(16,24,32,0.55)'; c.lineWidth = 3;
+    for (const x of [178, 320, 462]) { c.beginPath(); c.moveTo(x, 500); c.lineTo(x, 556); c.stroke(); }
+    // hand-written menu stickers on the counter front
+    const stickers = [[64, '#f3e5c3'], [128, '#ffd9d2'], [192, '#d8efc0']];
+    for (const [x, col] of stickers) {
+      c.save(); c.translate(x + 24, 528); c.rotate((x % 3 - 1) * 0.05);
+      c.fillStyle = col; c.beginPath(); c.roundRect(-24, -19, 48, 38, 5); c.fill();
+      c.strokeStyle = 'rgba(90,58,28,0.7)'; c.lineWidth = 2.6; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(-15, -8); c.lineTo(9, -8); c.moveTo(-15, 1); c.lineTo(15, 1);
+      c.moveTo(-15, 10); c.lineTo(4, 10); c.stroke();
+      c.fillStyle = '#d93a2b'; c.beginPath(); c.arc(15, -10, 5, 0, 7); c.fill();
+      c.restore();
+    }
     c.restore();
   }
   crate(c, x, y, cols) {
@@ -323,11 +370,11 @@ export class Scene {
   }
   cook(c) {
     const bob = Math.sin(this.t * 2.2) * 3, toss = Math.max(0, this.toss);
-    const x = 140, y = 502 + bob;
+    const x = 118, y = 502 + bob;
+    this.shadow(c, x + 6, 566, 92, 13, 0.42); // grounded at the counter base
     c.save(); c.translate(x, y);
     const squash = 1 - toss * 0.10;
-    this.shadow(c, x, 512, 62, 11, 0.32);
-    c.scale(1.18 * (1 + toss * 0.06), 1.18 * squash);
+    c.scale(1.28 * (1 + toss * 0.06), 1.28 * squash);
     // body: shirt + apron
     c.fillStyle = '#2ec4b6'; c.beginPath(); c.roundRect(-40, -118, 80, 122, 26); c.fill();
     const cg2 = c.createLinearGradient(-40, -118, 40, 4);
@@ -373,14 +420,31 @@ export class Scene {
     c.strokeStyle = 'rgba(138,109,75,0.5)'; c.lineWidth = 2;
     c.beginPath(); c.moveTo(-22, -84); c.lineTo(-20, -8); c.moveTo(22, -84); c.lineTo(20, -8); c.stroke();
     c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(-28, -100, 7, 100);
-    // arms: left holds wok handle, right ladle stirring
-    const stir = Math.sin(this.t * 4.2) * 12;
-    c.strokeStyle = '#f2c9a0'; c.lineWidth = 17; c.lineCap = 'round';
-    c.strokeStyle = '#159a8c'; c.beginPath(); c.moveTo(-34, -96); c.lineTo(-56, -68); c.stroke(); c.strokeStyle = '#f2c9a0'; c.beginPath(); c.moveTo(-56, -68); c.lineTo(-70, -50); c.stroke();
-    c.beginPath(); c.moveTo(34, -96); c.lineTo(84, -70 + stir * 0.4); c.stroke();
-    c.strokeStyle = '#90a4ae'; c.lineWidth = 6;
-    c.beginPath(); c.moveTo(84, -70 + stir * 0.4); c.lineTo(118, -34 + stir); c.stroke();
-    c.fillStyle = '#cfd8dc'; c.beginPath(); c.ellipse(122, -30 + stir, 13, 8, 0.5, 0, 7); c.fill();
+    // arms at work, not dangling: right hand grips the wok handle where it
+    // reaches the panel edge, left hand holds a prep bowl of greens
+    const stir = Math.sin(this.t * 4.2) * 3;
+    c.lineWidth = 17; c.lineCap = 'round';
+    c.strokeStyle = '#159a8c'; c.beginPath(); c.moveTo(34, -96); c.lineTo(50, -84 + stir); c.stroke();
+    c.strokeStyle = '#f2c9a0'; c.beginPath(); c.moveTo(50, -84 + stir); c.lineTo(41, -71 + stir); c.stroke();
+    c.fillStyle = '#f2c9a0'; c.beginPath(); c.arc(40, -70 + stir, 9.5, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(150,90,50,0.7)'; c.lineWidth = 2.4;
+    c.beginPath(); c.moveTo(34, -74 + stir); c.lineTo(46, -74 + stir); c.moveTo(34, -68 + stir); c.lineTo(46, -68 + stir); c.stroke();
+    c.strokeStyle = '#159a8c'; c.lineWidth = 17;
+    c.beginPath(); c.moveTo(-34, -96); c.lineTo(-52, -78); c.stroke();
+    c.strokeStyle = '#f2c9a0'; c.beginPath(); c.moveTo(-52, -78); c.lineTo(-55, -63); c.stroke();
+    // prep bowl in the left hand
+    c.fillStyle = '#2e7f9e'; c.beginPath(); c.moveTo(-76, -62); c.lineTo(-34, -62);
+    c.quadraticCurveTo(-38, -44, -55, -44); c.quadraticCurveTo(-72, -44, -76, -62); c.fill();
+    c.fillStyle = '#58b368';
+    for (const [bx, by] of [[-66, -64], [-55, -68], [-44, -64]]) { c.beginPath(); c.arc(bx, by, 7, 0, 7); c.fill(); }
+    c.fillStyle = '#7fbf5a'; c.beginPath(); c.arc(-55, -66, 5, 0, 7); c.fill();
+    if (toss > 0.15) { // seasoning specks flicked toward the wok on a toss
+      c.fillStyle = '#ffcf5c';
+      for (let i = 0; i < 7; i++) { const ph = (i * 0.37 + this.t * 1.4) % 1;
+        c.globalAlpha = 1 - ph; c.beginPath();
+        c.arc(48 + ph * 46, -78 - Math.sin(ph * Math.PI) * 20 + i * 2, 2.2, 0, 7); c.fill(); }
+      c.globalAlpha = 1;
+    }
     c.restore();
     this.toss = Math.max(0, this.toss - 0.045);
   }
@@ -435,7 +499,7 @@ export class Scene {
       }
     }
     c.strokeStyle = '#37474f'; c.lineWidth = 9; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(-116, -30); c.lineTo(-168, -16); c.stroke();
+    c.beginPath(); c.moveTo(-116, -30); c.lineTo(-184, -16); c.stroke(); // handle ends in the chef's grip
     c.beginPath(); c.moveTo(116, -30); c.lineTo(150, -22); c.stroke();
     c.restore();
 
@@ -447,8 +511,8 @@ export class Scene {
       c.quadraticCurveTo(fx + Math.sin(this.t * 15 + i) * 5, y + 16 - fh2, fx + 8, y + 16); c.fill();
     }
     c.globalAlpha = 1;
-    if (Math.random() < 0.55) this.steam(x, y - 58 - lift, 1);
-    if (heat >= 5 && Math.random() < 0.7)
+    if (Math.random() < 0.55 * this.particleScale) this.steam(x, y - 58 - lift, 1);
+    if (heat >= 5 && Math.random() < 0.7 * this.particleScale)
       this.burst(x + (Math.random() - 0.5) * 130, y - 44, 1, '#ffcf5c', 70, 0.45, 3, 220);
   }
   serveArc(c) {
@@ -521,21 +585,16 @@ export class Scene {
     c.beginPath(); c.moveTo(-86, -8); c.lineTo(-124, 2); c.stroke();
     c.beginPath(); c.moveTo(86, -8); c.lineTo(118, -1); c.stroke();
     c.restore();
-    c.fillStyle = 'rgba(10,12,30,0.78)'; c.beginPath(); c.roundRect(fx - 62, fy + 96, 124, 30, 15); c.fill();
-    c.strokeStyle = 'rgba(255,207,92,0.7)'; c.lineWidth = 1.6; c.beginPath(); c.roundRect(fx - 62, fy + 96, 124, 30, 15); c.stroke();
-    c.fillStyle = '#fff3d6'; c.font = '900 17px "Trebuchet MS",sans-serif'; c.textAlign = 'center';
-    c.shadowColor = '#ff6d00'; c.shadowBlur = 14;
-    c.fillText('WOK HEI', fx, fy + 117);
     c.restore();
   }
   backStalls(c) {
-    c.save(); c.globalAlpha = this.mode === 'battle' ? 0.35 : 0.55;
+    c.save(); c.globalAlpha = this.mode === 'battle' ? 0.62 : 0.78;
     for (const [x, w, col] of [[620, 150, '#7a2a3a'], [800, 170, '#1f5f5a'], [1000, 160, '#6b4a1f'], [1180, 140, '#5a2a4a']]) {
       this.shadow(c, x + w / 2, 716, w / 2 + 8, 12, 0.3);
-      c.fillStyle = 'rgba(10,10,28,0.85)'; c.fillRect(x, 560, w, 160);
+      c.fillStyle = 'rgba(30,24,56,0.9)'; c.fillRect(x, 560, w, 160);
       c.fillStyle = col;
       c.beginPath(); c.moveTo(x - 12, 562); c.lineTo(x + w / 2, 516); c.lineTo(x + w + 12, 562); c.closePath(); c.fill();
-      c.fillStyle = 'rgba(255,196,96,0.5)'; c.fillRect(x + 18, 592, w - 36, 54);
+      c.fillStyle = 'rgba(255,196,96,0.78)'; c.fillRect(x + 18, 592, w - 36, 54);
       c.fillStyle = 'rgba(10,10,28,0.65)';
       for (let i = 0; i < 4; i++) c.fillRect(x + 26 + i * (w - 52) / 3, 592, 5, 54);
     }
@@ -554,7 +613,7 @@ export class Scene {
     }
     // warm light pool spilling from the stall onto wet stone
     const pool = c.createRadialGradient(350, 560, 30, 350, 560, 430);
-    pool.addColorStop(0, 'rgba(255,170,80,0.11)'); pool.addColorStop(1, 'rgba(255,170,80,0)');
+    pool.addColorStop(0, 'rgba(255,170,80,0.18)'); pool.addColorStop(1, 'rgba(255,170,80,0)');
     c.fillStyle = pool; c.save(); c.translate(350, 560); c.scale(1, 0.34); c.translate(-350, -560);
     c.beginPath(); c.arc(350, 560, 430, 0, 7); c.fill(); c.restore();
     c.restore();

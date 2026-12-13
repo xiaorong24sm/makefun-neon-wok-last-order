@@ -9,19 +9,54 @@ import { icon, guestArt } from './art.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const ui = $('#ui');
+const fx = $('#fx'); // banners/floaters: outside #ui, survives re-renders
 const scene = new Scene($('#scene'));
 const audio = new AudioEngine();
 const params = new URLSearchParams(location.search);
 const SHOT = params.get('shot');
 let run = null, battle = null, screen = 'title', target = 0, pending = null;
-let muted = false, reduceShake = false, toastMsg = '', resolving = false;
+let muted = false, toastMsg = '', resolving = false;
+let runGen = 0; // bumped on every run switch: stale timers from a previous run bail out
+let lockUntil = 0; // brief click lock after a screen change, so a double-click cannot
+                   // fall through onto whatever element lands under the cursor
+const locked = () => performance.now() < lockUntil;
+const lockBriefly = (ms = 320) => { lockUntil = Math.max(lockUntil, performance.now() + ms); };
+const lastAction = {};
+const debounced = (key, ms) => { const now = performance.now();
+  if (now - (lastAction[key] || 0) < ms) return true; lastAction[key] = now; return false; };
+// Comfort settings: shake / flash / motion / volume, persisted, and seeded
+// from prefers-reduced-motion on first visit. Effects never change rules,
+// balance or timing; with motion off the game plays identically, calmer.
+const comfort = (() => {
+  const base = { shake: true, flash: true, motion: 'full', volume: 0.55 };
+  try {
+    const saved = JSON.parse(localStorage.getItem('neon-wok-comfort'));
+    if (saved && typeof saved === 'object') return {
+      shake: typeof saved.shake === 'boolean' ? saved.shake : base.shake,
+      flash: typeof saved.flash === 'boolean' ? saved.flash : base.flash,
+      motion: ['full', 'reduced', 'off'].includes(saved.motion) ? saved.motion : base.motion,
+      volume: Number.isFinite(saved.volume) ? Math.max(0, Math.min(1, saved.volume)) : base.volume };
+  } catch (e) {}
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches)
+    return { ...base, shake: false, flash: false, motion: 'reduced' };
+  return base;
+})();
+function applyComfort() {
+  $('#stage').classList.toggle('reduce-motion', comfort.motion !== 'full');
+  scene.reduced = comfort.motion !== 'full';
+  scene.particleScale = comfort.motion === 'full' ? 1 : comfort.motion === 'reduced' ? 0.4 : 0.12;
+  if (!comfort.shake || comfort.motion === 'off') scene.shake = 0;
+  audio.setVolume(comfort.volume);
+  try { localStorage.setItem('neon-wok-comfort', JSON.stringify(comfort)); } catch (e) {}
+}
 
 function fit() {
   scene.resize();
   const s = Math.min(innerWidth / 1280, innerHeight / 720);
-  $('#stage').style.transform = `scale(${s})`;
+  // translate first: grid centring alone crops the stage in small windows
+  $('#stage').style.transform = `translate(-50%, -50%) scale(${s})`;
 }
-addEventListener('resize', fit); fit();
+addEventListener('resize', fit); fit(); applyComfort();
 let lastT = performance.now();
 (function loop(t) {
   const dt = Math.min(0.05, (t - lastT) / 1000); lastT = t;
@@ -36,58 +71,201 @@ function save() {
   if (run && !SHOT && !run.over && screen !== 'title' && screen !== 'over' && !(battle && battle.done))
     try { localStorage.setItem('neon-wok-save', JSON.stringify({ run, screen, battle, pending, target })); } catch (e) {}
 }
+// Transition saves: written the moment a battle is decided / a run ends, so a
+// refresh during the celebration delay restores the reward / result screen
+// exactly instead of rolling back to the pre-serve battle (or losing the run).
+function forceSave(nextScreen, nextBattle, nextPending) {
+  if (SHOT) return;
+  try { localStorage.setItem('neon-wok-save',
+    JSON.stringify({ run, screen: nextScreen, battle: nextBattle, pending: nextPending, target })); } catch (e) {}
+}
+const isCardInst = (inst) => typeof inst === 'string' && !!CARD[baseId(inst)];
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 function loadSave() {
   try { const s = JSON.parse(localStorage.getItem('neon-wok-save'));
-    return s && s.run && !s.run.over && Array.isArray(s.run.deck) && Array.isArray(s.run.relics)
-      && Array.isArray(s.run.map) && s.run.map.length === 15 ? s : null; }
+    const r = s && s.run;
+    const ok = r && MODES[r.mode] && isNum(r.rep) && isNum(r.maxRep) && r.maxRep > 0
+      && isNum(r.gold) && r.gold >= 0 && isNum(r.seed) && isNum(r.rngState)
+      && Number.isInteger(r.layer) && r.layer >= -1 && r.layer <= 14
+      && Array.isArray(r.deck) && r.deck.length >= 5 && r.deck.every(isCardInst)
+      && Array.isArray(r.relics) && r.relics.every(id => RELIC[id])
+      && new Set(r.relics).size === r.relics.length
+      && Array.isArray(r.map) && r.map.length === 15
+      && r.map.every((layer, i) => Array.isArray(layer) && layer.length >= 1 && layer.every(n =>
+        n && n.id === i + '-' + n.lane && ['battle','elite','shop','rest','event','boss'].includes(n.type)
+        && Array.isArray(n.next) && n.next.every(id => typeof id === 'string')))
+      && Array.isArray(r.recipesFound) && r.recipesFound.every(x => typeof x === 'string')
+      && r.stats && ['served','perfect','walkouts','goldEarned','battles'].every(k => isNum(r.stats[k]))
+      && Number.isInteger(r.bossIndex) && r.bossIndex >= 0 && r.bossIndex <= 4
+      && Number.isInteger(r.endlessNight) && r.endlessNight >= 0
+      && ['map','battle','reward','shop','rest','event','over'].includes(s.screen)
+      && (!s.battle || (Array.isArray(s.battle.guests) && s.battle.guests.length >= 1
+        && s.battle.guests.every(g => g && GUEST[g.id] && isNum(g.app) && g.app > 0 && isNum(g.fed) && isNum(g.pat)
+          && Array.isArray(g.likes) && Array.isArray(g.hates))
+        && ['hand','wok','draw','discard'].every(k => Array.isArray(s.battle[k]) && s.battle[k].every(isCardInst))
+        && s.battle.wok.length <= 3 && isNum(s.battle.energy) && isNum(s.battle.heat)))
+      && (!s.pending || (typeof s.pending === 'object'
+        && (!s.pending.choices || (Array.isArray(s.pending.choices) && s.pending.choices.every(id => CARD[id])))
+        && (!s.pending.relic || RELIC[s.pending.relic])
+        && (!s.pending.stock || (Array.isArray(s.pending.stock.cards)
+          && s.pending.stock.cards.every(c => c && CARD[c.id] && isNum(c.price) && c.price >= 0)
+          && (!s.pending.stock.relic || (RELIC[s.pending.stock.relic.id] && isNum(s.pending.stock.relic.price)))))
+        && (!s.pending.event || (s.pending.event && Array.isArray(s.pending.event.choices)
+          && EVENTS.some(e => e.id === s.pending.event.id)))))
+      && (s.target === undefined || (Number.isInteger(s.target) && s.target >= 0 && s.target <= 2));
+    return ok ? s : null; }
   catch (e) { return null; }
 }
 function toast(msg) { toastMsg = msg; render(); setTimeout(() => { if (toastMsg === msg) { toastMsg = ''; render(); } }, 2400); }
-function juice(tier) { if (!reduceShake) scene.shake = Math.max(scene.shake, { s: 0.14, m: 0.38, l: 0.8 }[tier] || 0.2); }
+// Juice tiers, scaled to event size; most frames stay calm. Layered within
+// ~100ms of the input: sound first, then particles/floater/number tween.
+//   tiny  play/unplay/target  same-frame slot pop + pitch-varied sizzle, NO shake
+//   small serve / end turn    plate flight or steam vent, trauma 0.22
+//   big   recipe / guest full hit-stop 70ms, confetti, trauma 0.45
+//   huge  perfect/walkout/boss phase  hit-stop 90ms, banner/flash, trauma 0.8
+// Shake moves the canvas scene only; the DOM HUD is never shaken.
+function juice(tier) {
+  const trauma = { tiny: 0, small: 0.22, big: 0.45, huge: 0.8 }[tier] || 0;
+  if (comfort.shake && comfort.motion !== 'off')
+    scene.shake = Math.max(scene.shake, trauma * (comfort.motion === 'reduced' ? 0.4 : 1));
+  if ((tier === 'big' || tier === 'huge') && comfort.motion === 'full')
+    scene.hitStop = Math.max(scene.hitStop, tier === 'huge' ? 0.09 : 0.07);
+}
+let lastFlash = 0;
+function flashBad() { // vignette flash: comfort-gated, never more than ~3/sec
+  if (!comfort.flash || comfort.motion === 'off') return;
+  const now = performance.now();
+  if (now - lastFlash < 340) return;
+  lastFlash = now;
+  const v = $('#vignette-bad');
+  if (v) { v.style.opacity = comfort.motion === 'reduced' ? 0.45 : 1;
+    setTimeout(() => v.style.opacity = 0, 420); }
+}
+
+// ---------- terminology layer ----------
+// Every dotted word in the HUD explains itself on hover / tap / focus.
+// One dictionary feeds the tooltips and the Help glossary, so the two
+// can never drift apart. Numbers match engine.js exactly.
+const TERMS = {
+  base: ['BASE - FIRST', 'Oil and aromatics (garlic, chili oil, ginger). Play a base first to start the flavour chain.'],
+  main: ['MAIN', 'The body of the dish (rice, noodles, protein). Play it second, after a base, for a chain link.'],
+  finish: ['FINISH - LAST', 'Garnish and sauce (scallion, peanut, vinegar). Play it last to complete the chain.'],
+  technique: ['TECHNIQUE', 'A cooking move, not an ingredient. It can go anywhere in the wok and often draws cards, moves heat or buys patience.'],
+  feed: ['FEED', 'The card base value before multipliers. The dish preview shows the final number after chain, heat and tastes.'],
+  fire: ['FIRE (energy)', 'Your energy each turn. Cards cost 0-2 Fire; it refills when you end the turn.'],
+  heat: ['HEAT', 'Every card played adds heat. Serving vents 3, ending the turn vents 2. Heat zones multiply the dish.'],
+  gentle: ['GENTLE heat 0-2', 'Safe but plain: x1.0. Fine for a quick small dish.'],
+  fierce: ['FIERCE heat 3-4', 'The sweet spot starts here: x1.25 to the whole dish.'],
+  wokhei: ['WOK HEI heat 5-6', 'Breath of the wok: x1.55. The best zone - serve before it tips over.'],
+  burnt: ['BURNT heat 7+', 'Too far: the dish collapses to x0.55. Serve now, or cool it with a blanch / ice bath card.'],
+  chain: ['FLAVOUR CHAIN', 'Correct order multiplies the dish: +25% per link. Base then main, or main then finish, is 1 link; a full base-main-finish is 3 links, x1.75 before heat.'],
+  appetite: ['APPETITE', 'How much food this guest needs. Fill the bowl to 100% and they leave happy and pay gold.'],
+  patience: ['PATIENCE', 'Their clock. Every card you play costs every guest 1 patience, and their intent fires at turn end. At 0 they walk out.'],
+  rep: ['REP (reputation)', 'Your life. Walkouts and bad choices cost it; at 0 the night ends. Rest stops and kind dishes restore it.'],
+  gold: ['GOLD', 'Spend it at supply shops on cards, relics, upgrades and removing weak cards. Fed guests pay it.'],
+  cards: ['CARDS', 'Your deck size. A lean deck draws its best cards more often; clear stock at shops and rest stops.'],
+  deck: ['DECK (draw pile)', 'Cards left to draw. When it runs out, the washed pile is shuffled back in.'],
+  washed: ['WASHED (discard)', 'Played and discarded cards, like dishes in the wash basin. They shuffle back when the deck empties.'],
+  relics: ['RELICS', 'Permanent rule-benders for the whole run: wider heat zones, bigger chains, cheaper shops. Elites and shops grant them.'],
+  loves: ['LOVES a taste', 'Each loved taste in the dish feeds +22%. Match the guest, not just the chain.'],
+  hates: ['HATES a taste', 'One hated taste in the dish cuts it to 40%. The inspector hides his hates until you learn them.'],
+  overfeed: ['OVERFEED', 'Serving more than the appetite left. A little over is fine; 8+ over is a PERFECT dish.'],
+  perfect: ['PERFECT dish', 'Overflow the appetite by 8 or more: 1.5x gold tip, and some relics restore reputation.'],
+  recipe: ['SECRET RECIPE', 'A hidden card combination (16 exist, e.g. chili oil + crayfish). It names the dish and adds flat bonus feed.'],
+  serve: ['SERVE value', 'What this dish will actually feed after chain, heat, tastes and recipe. Compare it with APPETITE LEFT.'],
+  intent: ['INTENT', 'What this guest will do at turn end. Plan around it: rushers need food now, generous guests tip if fed this turn.'],
+  rush: ['RUSH', 'Leaves soon: -3 patience at turn end. Feed them first or lose them.'],
+  impatient: ['IMPATIENT', '-2 patience at turn end. Do not dawdle.'],
+  hungry: ['HUNGRY', 'Appetite +6 at turn end: the bowl grows. Feed them before it balloons.'],
+  picky: ['PICKY', 'Gains a new dislike at turn end. Serve a clean dish now, before the rules change.'],
+  generous: ['GENEROUS', '+10 gold if fed full this turn. Worth finishing them right now.'],
+  heckling: ['HECKLING', 'Tosses a junk scallion into your washed pile at turn end. Harmless once, clogging over time.'],
+  elite: ['ELITE guest', 'A harder guest with a bigger appetite and a relic reward. Worth it if your deck is ready.'],
+};
+const term = (key, label) => `<span class="term" data-term="${key}">${label}</span>`;
+let tipEl = null;
+function hideTip() { if (tipEl) { tipEl.remove(); tipEl = null; } }
+function showTip(el) {
+  const def = TERMS[el.dataset.term];
+  if (!def) return;
+  hideTip();
+  tipEl = document.createElement('div');
+  tipEl.id = 'termtip';
+  tipEl.innerHTML = `<b>${esc(def[0])}</b><p>${esc(def[1])}</p>`;
+  $('#stage').appendChild(tipEl);
+  const stage = $('#stage').getBoundingClientRect(), scale = stage.width / 1280;
+  const r = el.getBoundingClientRect();
+  const ex = (r.left - stage.left) / scale, ey = (r.top - stage.top) / scale, ew = r.width / scale;
+  const tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
+  tipEl.style.left = Math.min(Math.max(8, ex + ew / 2 - tw / 2), 1280 - tw - 8) + 'px';
+  let y = ey - th - 12;
+  if (y < 58) y = ey + r.height / scale + 12;
+  tipEl.style.top = Math.min(y, 720 - th - 8) + 'px';
+}
+{ // one delegated layer for every screen; capture click so a term tap
+  // never also plays the card / retargets the guest underneath it
+  const stageEl = $('#stage');
+  stageEl.addEventListener('pointerover', (e) => {
+    const t = e.target.closest && e.target.closest('[data-term]');
+    if (t) showTip(t);
+  });
+  stageEl.addEventListener('pointerout', (e) => {
+    const t = e.target.closest && e.target.closest('[data-term]');
+    if (t && !t.contains(e.relatedTarget)) hideTip();
+  });
+  stageEl.addEventListener('focusin', (e) => {
+    const t = e.target.closest && e.target.closest('[data-term]');
+    if (t) showTip(t);
+  });
+  stageEl.addEventListener('click', (e) => {
+    const t = e.target.closest && e.target.closest('[data-term]');
+    if (t) { e.preventDefault(); e.stopPropagation(); showTip(t); }
+    else hideTip();
+  }, true);
+}
 
 // ---------- shared components ----------
 const ROLE_LABEL = { base: 'BASE - FIRST', main: 'MAIN', finish: 'FINISH - LAST', tech: 'TECHNIQUE' };
-const ROLE_COLOR = { base: '#c98a4b', main: '#d93a2b', finish: '#4fb286', tech: '#2e7f9e' };
-function cardHTML(inst, cls = '', attrs = '') {
+const ROLE_COLOR = { base: '#8a5210', main: '#c22f1d', finish: '#1f7a4d', tech: '#256b86' };
+function cardHTML(inst, cls = '', attrs = '', keyNum = 0) {
   const c = cardOf(inst), up = isUp(inst);
   const flavs = c.flavors.length ? c.flavors.map(f => `<i style="background:${FLAVOR_COLOR[f]}" title="${f}"></i>`).join('')
     : '<i style="background:#d9c49a"></i>';
-  return `<div class="card ${c.rarity}${up ? ' up' : ''} ${cls}" ${attrs} title="${esc(c.text)}">
+  return `<div class="card ${c.rarity}${up ? ' up' : ''} ${cls}" ${attrs}>
     <div class="cost">${c.cost}</div>
-    <div class="role" style="background:${ROLE_COLOR[c.role]}">${ROLE_LABEL[c.role]}</div>
-    <div class="art" style="background:radial-gradient(90px 60px at 50% 30%, #fff8ea, transparent 72%),linear-gradient(160deg, ${c.color}66, ${c.color}cc)">${icon(c.icon, 92)}</div>
+    <div class="role" style="background:${ROLE_COLOR[c.role]}">${term(c.role, ROLE_LABEL[c.role])}</div>
+    <div class="art" style="background:radial-gradient(90px 60px at 50% 28%, #fffaf0, transparent 74%),linear-gradient(160deg, ${c.color}40, ${c.color}9e)">${icon(c.icon, 92)}</div>
     <h4>${esc(c.name)}${up ? ' +' : ''}</h4>
-    <div class="feed">FEED ${feedOf(inst, run)}${c.flavors.length ? ' - ' + c.flavors.join(' / ') : ''}</div>
-    <p>${esc(c.text)}</p><div class="flavs">${flavs}</div></div>`;
+    <div class="feed">${term('feed', 'FEED')} ${feedOf(inst, run)}${c.flavors.length ? ' - ' + c.flavors.join(' / ') : ''}</div>
+    <p>${esc(c.text)}</p>${keyNum ? `<div class="keybadge" title="Press ${keyNum} to play">${keyNum}</div>` : ''}<div class="flavs">${flavs}</div></div>`;
 }
 function topbarHTML() {
   if (!run) return '';
-  const shownRelics = run.relics.slice(0, 9);
-  const relics = shownRelics.map(id => `<div class="relicchip" title="${esc(RELIC[id].name)}: ${esc(RELIC[id].text)}">${icon(RELIC[id].icon, 27)}</div>`).join('')
-    + (run.relics.length > 9 ? `<div class="relicchip" title="${esc(run.relics.slice(9).map(id => RELIC[id].name).join(' - '))}" style="font-weight:900;font-size:13px">+${run.relics.length - 9}</div>` : '');
+  const shownRelics = run.relics.slice(0, 5);
+  const relics = (run.relics.length ? `<span class="reliclabel">${term('relics', 'RELICS')}</span>` : '')
+    + shownRelics.map(id => `<div class="relicchip" title="${esc(RELIC[id].name)}: ${esc(RELIC[id].text)}">${icon(RELIC[id].icon, 26)}</div>`).join('')
+    + (run.relics.length > 5 ? `<div class="relicchip" title="${esc(run.relics.slice(5).map(id => RELIC[id].name).join(' - '))}" style="font-weight:900;font-size:13px">+${run.relics.length - 5}</div>` : '');
   return `<div id="topbar">
     <div id="logo">NEON <span>WOK</span></div>
-    <div class="stat" title="Reputation: your life. Walkouts and bad reviews cost it.">&#9733; ${num('rep', run.rep)}<small>REP</small></div>
-    <div class="stat" title="Gold: spend it at supply shops.">&#9679; ${num('gold', run.gold)}<small>GOLD</small></div>
-    <div class="stat" title="Your deck">${num('deck', run.deck.length)}<small>CARDS</small></div>
-    <div class="stat"><small>${(MODES[run.mode] || MODES.classic).name}${run.mode === 'endless' && run.endlessNight ? ' - NIGHT ' + (run.endlessNight + 1) : ''}${run.mode === 'bossrush' ? ' - BOSS ' + Math.min(4, run.bossIndex + 1) + ' / 4' : ''}</small></div>
-    <div class="stat" style="font-size:19px">${run.layer < 0 ? 'TONIGHT' : 'ACT ' + (run.layer < 5 ? 1 : run.layer < 10 ? 2 : 3) + ' - FLOOR ' + (run.layer + 1) + '/15'}</div>
+    <div class="stat">&#9733; ${num('rep', run.rep)}<small>${term('rep', 'REP')}</small></div>
+    <div class="stat">&#9679; ${num('gold', run.gold)}<small>${term('gold', 'GOLD')}</small></div>
+    <div class="stat">${num('deck', run.deck.length)}<small>${term('cards', 'CARDS')}</small></div>
+    <div class="stat"><small>${(MODES[run.mode] || MODES.classic).name}${run.mode === 'endless' && run.endlessNight ? ' - NIGHT ' + (run.endlessNight + 1) : ''}${run.mode === 'bossrush' ? ' - BOSS ' + Math.min(4, run.bossIndex + 1) + ' / 4' : ''}</small>${run.mode === 'bossrush' ? '' : run.layer < 0 ? 'TONIGHT' : 'ACT ' + (run.layer < 5 ? 1 : run.layer < 10 ? 2 : 3) + ' - FLOOR ' + (run.layer + 1) + '/15'}</div>
     <div id="relicbar">${relics}</div>
-    <button class="iconbtn" data-act="deck" title="View deck (D)">&#9776;</button>
-    <button class="iconbtn" data-act="help" title="How to play (H)">?</button>
-    <button class="iconbtn" data-act="shake" title="Toggle screen shake">${reduceShake ? '&#9675;' : '&#9673;'}</button>
-    <button class="iconbtn" data-act="mute" title="Toggle sound (M)">${muted ? '&#215;' : '&#9834;'}</button>
-    <button class="iconbtn" data-act="restart" title="Abandon run and restart">&#8635;</button>
+    <button class="iconbtn" data-act="deck" title="View deck (D)"><span class="ic">&#9776;</span><span class="lb">DECK</span></button>
+    <button class="iconbtn" data-act="help" title="How to play (H)"><span class="ic">?</span><span class="lb">HELP</span></button>
+    <button class="iconbtn" data-act="comfort" title="Comfort: shake, flash, motion, volume"><span class="ic">&#9684;</span><span class="lb">COMFORT</span></button>
+    <button class="iconbtn" data-act="mute" title="Toggle sound (M)"><span class="ic">${muted ? '&#215;' : '&#9834;'}</span><span class="lb">${muted ? 'MUTED' : 'SOUND'}</span></button>
+    <button class="iconbtn" data-act="restart" title="Abandon run and restart"><span class="ic">&#8635;</span><span class="lb">RESTART</span></button>
   </div>${toastMsg ? `<div class="toast panel">${esc(toastMsg)}</div>` : ''}`;
 }
 
 // ---------- screens ----------
 function render() {
+  hideTip();
   const screens = { title: titleHTML, map: mapHTML, battle: battleHTML, reward: rewardHTML,
     shop: shopHTML, rest: restHTML, event: eventHTML, over: overHTML };
-  const ov = $('#overlay');
-  ui.innerHTML = (screen === 'title' ? '' : topbarHTML()) + (screens[screen] || titleHTML)()
-    + (ov ? ov.outerHTML : '');
+  ui.innerHTML = (screen === 'title' ? '' : topbarHTML()) + (screens[screen] || titleHTML)();
   bind(); animateNums(); save();
 }
 // Eased number tweens: values glide instead of snapping after each action.
@@ -174,19 +352,18 @@ function mapHTML() {
   for (const layer of run.map) for (const n of layer) {
     const [x, y] = pos(n), [label, ic] = NODE_META[n.type];
     const cls = ['mapnode', n.type === 'boss' ? 'boss' : '', avail.includes(n.id) ? 'avail' : '',
-      n.layer < run.layer || (n.layer === run.layer && run.node !== n.id) ? 'done' : '',
+      n.layer < run.layer ? 'done' : (n.layer === run.layer && run.node !== n.id) ? 'passed' : '',
       run.node === n.id ? 'here' : ''].join(' ');
     const NC={battle:'#8a3b2e',elite:'#8a6d1f',shop:'#1f6f66',rest:'#3d4a8a',event:'#6b4f8a',boss:'#8a1f2d'};
     nodes += `<div class="${cls}" style="left:${x}px;top:${y}px;background:radial-gradient(circle at 35% 28%, ${NC[n.type]}cc, #241f47 78%)" ${avail.includes(n.id) ? `data-node="${n.id}"` : ''}
-      title="${label}">${icon(ic, n.type === 'boss' ? 62 : 42)}<small>${n.type === 'boss' ? 'KING OF THE NIGHT MARKET' : label}</small></div>`;
+      title="${label}">${icon(ic, n.type === 'boss' ? 68 : 48, false)}<small>${n.type === 'boss' ? 'KING OF THE NIGHT MARKET' : label}</small></div>`;
   }
   const acts = [[2, 'ACT I - LANTERN LANE'], [7, 'ACT II - SMOKE ALLEY'], [12, 'ACT III - THE LAST STRETCH']]
     .map(([l, t]) => `<div class="actlabel" style="left:${60 + l * (W - 120) / 14}px;top:38px">${t}</div>`).join('');
   return `<div class="screen"><div style="padding-top:62px">
     <h2 class="screentitle">THE NIGHT MARKET</h2>
     <p class="screensub">Pick the next room. The lane ends at the final room: the King of the Night Market, three courses deep.</p>
-    <p style="text-align:center;font-weight:900;letter-spacing:1.5px;color:#8fe3d8;text-shadow:0 2px 8px #000;margin:2px 0 10px;position:relative;z-index:6">${(MODES[run.mode] || MODES.classic).name}${run.mode === 'endless' ? ' - NIGHT ' + (run.endlessNight + 1) : ''} - 82 CARDS - 24 RELICS - 18 CUSTOMERS - 16 RECIPES</p>
-    <div id="mapwrap"><div style="position:absolute;inset:0;display:flex;border-radius:20px;overflow:hidden"><div style="flex:1;background:linear-gradient(180deg,rgba(217,58,43,.10),transparent 55%)"></div><div style="flex:1;background:linear-gradient(180deg,rgba(46,196,182,.09),transparent 55%)"></div><div style="flex:1;background:linear-gradient(180deg,rgba(255,207,92,.12),transparent 55%)"></div></div>${acts}<div style="position:absolute;left:16px;bottom:12px;z-index:6;background:rgba(8,9,26,.82);border:1.5px solid rgba(255,255,255,.25);border-radius:999px;padding:6px 16px;font-size:12.5px;font-weight:900"><span style="color:#2ec4b6">● YOU</span> &nbsp;<span style="color:#ffcf5c">● NEXT</span> &nbsp;<span style="color:#9a93b8">● DONE</span></div><svg width="${W}" height="${H}" style="position:absolute;inset:0">${paths}</svg>${nodes}</div>
+    <div id="mapwrap"><div style="position:absolute;inset:0;display:flex;border-radius:20px;overflow:hidden"><div style="flex:1;background:linear-gradient(180deg,rgba(217,58,43,.10),transparent 55%)"></div><div style="flex:1;background:linear-gradient(180deg,rgba(46,196,182,.09),transparent 55%)"></div><div style="flex:1;background:linear-gradient(180deg,rgba(255,207,92,.12),transparent 55%)"></div></div>${acts}<div style="position:absolute;left:16px;bottom:12px;z-index:6;background:rgba(8,9,26,.82);border:1.5px solid rgba(255,255,255,.25);border-radius:999px;padding:6px 16px;font-size:12.5px;font-weight:900"><span style="color:#2ec4b6">&#9673; YOU</span> &nbsp;<span style="color:#ffcf5c">&#9733; NEXT</span> &nbsp;<span style="color:#cfc9e8">&#10003; DONE</span></div><svg width="${W}" height="${H}" style="position:absolute;inset:0">${paths}</svg>${nodes}</div>
   </div></div>`;
 }
 function availableNodes() {
@@ -194,20 +371,24 @@ function availableNodes() {
   const cur = run.map[run.layer].find(n => n.id === run.node);
   return cur ? cur.next : [];
 }
-function guestHTML(g, i) {
+function guestHTML(g, i, count = 1) {
   const meta = GUEST[g.id];
   const pct = Math.min(100, 100 * g.fed / g.app);
   const intent = INTENT_TEXT[g.intent];
-  const tastes = `<span class="like">Loves ${g.likes.join(' + ') || 'anything'}</span>` +
-    (g.hates.length ? ` - <span class="hate">${g.hiddenHates ? 'Hates ???' : 'Hates ' + g.hates.join(' + ')}</span>` : '');
+  const tastes = `<span class="like">${term('loves', 'Loves')} ${g.likes.join(' + ') || 'anything'}</span>` +
+    (g.hates.length ? ` - <span class="hate">${term('hates', 'Hates')} ${g.hiddenHates ? '???' : g.hates.join(' + ')}</span>` : '');
   const mood = g.gone ? 'calm' : pct >= 75 ? 'happy' : g.pat <= 4 ? 'angry' : pct < 35 ? 'hungry' : 'calm';
-  return `<div class="guest ${i === target ? 'target' : ''} ${g.gone ? 'gone' : ''}" data-guest="${i}">
-    <div class="intent"><b>${intent[0]}</b><span class="sub">${intent[1]}</span><span class="patpill ${g.pat <= 4 ? 'low' : ''}">PATIENCE ${Math.max(0, g.pat)}</span></div>
-    <div class="gcard">${guestArt({ ...meta, id: g.id }, (g.id === 'king' || g.id === 'queen') ? 192 : 164, mood)}
+  const royal = g.id === 'king' || g.id === 'queen';
+  const gw = count >= 3 ? 232 : 276;
+  const art = count >= 3 ? 116 : royal ? 174 : 148;
+  return `<div class="guest ${i === target ? 'target' : ''} ${g.gone ? 'gone' : ''}" data-guest="${i}" style="width:${gw}px">
+    ${i === target && !g.gone ? '<div class="targetflag">&#9660; TARGET</div>' : ''}
+    <div class="intent"><b>${term({ tip: 'generous', heckle: 'heckling' }[g.intent] || g.intent, intent[0])}</b><span class="sub">${intent[1]}</span><span class="patpill ${g.pat <= 4 ? 'low' : ''}">${g.pat <= 4 ? '! ' : ''}${term('patience', 'PATIENCE')} ${Math.max(0, g.pat)}</span></div>
+    <div class="gcard">${guestArt({ ...meta, id: g.id }, art, mood)}
       <h4>${esc(g.name)}</h4><div class="title">${esc(g.course || g.title)}</div>
-      <div class="bowlbar"><i data-bar="app${i}" data-val="${pct.toFixed(1)}" style="width:${pct}%"></i><span>APPETITE ${num('app' + i, g.fed)} / ${g.app}</span></div>
-      <div class="patrow"><span style="color:#8fe3d8">Intent fires at turn end</span>
-      <span style="color:#ff9a8a" title="Reputation lost if they walk out">-${g.dmg} REP if they walk</span></div>
+      <div class="bowlbar"><i data-bar="app${i}" data-val="${pct.toFixed(1)}" style="width:${pct}%"></i><span>${term('appetite', 'APPETITE')} ${num('app' + i, g.fed)} / ${g.app}</span></div>
+      <div class="patrow"><span style="color:#8fe3d8">${term('intent', 'Intent')} fires at turn end</span>
+      <span style="color:#ff9a8a">-${g.dmg} ${term('rep', 'REP')} if walks</span></div>
       <div class="tastes">${tastes}</div>
     </div></div>`;
 }
@@ -225,49 +406,48 @@ function battleHTML() {
     if (!inst) return `<div class="slot">${slotLabels[i]}<br><span style="opacity:.65">empty</span></div>`;
     const c = cardOf(inst);
     return `<div class="slot filled" data-wok="${i}" title="Click to take it back">${icon(c.icon, 50)}
-      <div class="sname">${esc(c.name)}</div><div class="sfeed">FEED ${feedOf(inst, run)}</div></div>`;
+      <div class="sname">${esc(c.name)}</div><div class="sfeed">${term('feed', 'FEED')} ${feedOf(inst, run)}</div></div>`;
   }).join('');
   const heatCols = ['#42a5f5', '#42a5f5', '#ffb300', '#fb8c00', '#ff6d00', '#ff3d00', '#d50000', '#4a148c', '#212121'];
-  const heatbar = heatCols.map((col, i) => `<i class="${b.heat > i ? 'on' : ''}" style="background:${col}"></i>`).join('');
   const burntAt = run.relics.includes('castiron') ? 8 : 7;
+  const heatbar = heatCols.map((col, i) => `<i class="${b.heat > i ? 'on' : ''}${i >= burntAt ? ' burntseg' : ''}" style="background-color:${col}"></i>`).join('');
   const heatName = b.heat >= burntAt ? (run.relics.includes('icebucket') ? 'BURNT - ICE BUCKET SAVES IT' : 'BURNT ZONE - serve now or cool it!')
     : b.heat >= 5 ? 'WOK HEI x1.55' : b.heat >= 3 ? 'FIERCE x1.25' : 'GENTLE x1.0';
   const hand = b.hand.map((inst, i) => {
     const c = cardOf(inst), playable = c.cost <= b.energy && b.wok.length < 3;
     const rot = (i - (b.hand.length - 1) / 2) * 2.6, lift = Math.abs(i - (b.hand.length - 1) / 2) * 5;
     return cardHTML(inst, playable ? 'playable' : 'dim',
-      `data-hand="${i}" style="transform:rotate(${rot}deg) translateY(${lift}px)"`);
+      `data-hand="${i}" style="transform:rotate(${rot}deg) translateY(${lift}px)"`, i + 1);
   }).join('');
   const tut = tutorialHTML();
   const chainN = preview ? Math.round((preview.chainMul - 1) / 0.25) : 0;
   const remain = tgt ? Math.max(0, tgt.app - tgt.fed) : 0;
-  const chainStrip = `<div id="chainstrip"><span>WOK HEI CHAIN</span>${[0,1,2].map(i =>
+  const chainStrip = `<div id="chainstrip"><span>${term('chain', 'FLAVOUR CHAIN')}</span>${[0,1,2].map(i =>
     `<span class="pep ${preview && i < preview.links ? 'on' : ''}">${icon('chili', 22)}</span>`).join('')}
     <span class="chainval">x${preview ? preview.chainMul.toFixed(2) : '1.00'}</span>
 </div>`;
   return `<div class="screen">
-    <div id="vignette-bad"></div>
     ${tut}
-    <div id="guests">${b.guests.map(guestHTML).join('')}</div>
-    <div id="wokui">
+    <div id="guests">${b.guests.map((g, i) => guestHTML(g, i, b.guests.length)).join('')}</div>
+    <div id="wokui" class="${b.guests.length >= 3 ? 'compact' : b.guests.length === 2 ? 'duo' : ''}${tut ? ' tut' : ''}">
       ${chainStrip}
       <div id="slots">${slots}</div>
       <div id="heatwrap"><div id="heatbar">${heatbar}</div>
-        <div id="heatlabel">HEAT ${num('heat', b.heat)} - ${heatName}</div></div>
-      ${preview ? `<div id="dishpreview">${esc(preview.name)}${preview.recipe ? ' - SECRET RECIPE!' : ''}
-        <span id="versus"><span class="remain">APPETITE LEFT <b>${num('remain', remain)}</b></span><span class="vs">VS</span>
-        <span class="serveval">SERVE <b>${num('serve', preview.value)}</b></span><span>${preview.value >= remain ? 'FULL! OVERFEED x' + (preview.value / Math.max(1, remain)).toFixed(2) : 'NEED ' + (remain - preview.value) + ' MORE'}</span></span>
+        <div id="heatzones"><span>${term('gentle', 'GENTLE')}</span><span>${term('fierce', 'FIERCE x1.25')}</span><span>${term('wokhei', 'WOK HEI x1.55')}</span><span>${term('burnt', 'BURNT')} &#9619;</span></div>
+        <div id="heatlabel">${term('heat', 'HEAT')} ${num('heat', b.heat)} - ${heatName}</div></div>
+      ${preview ? `<div id="dishpreview">${esc(preview.name)}${preview.recipe ? ' - ' + term('recipe', 'SECRET RECIPE') + '!' : ''}
+        <span id="versus"><span class="remain">${term('appetite', 'APPETITE LEFT')} <b>${num('remain', remain)}</b></span><span class="vs">VS</span>
+        <span class="serveval">${term('serve', 'SERVE')} <b>${num('serve', preview.value)}</b></span><span class="verdict ${preview.value >= remain ? 'full' : 'need'}">${preview.value >= remain ? 'FULL! ' + term(preview.value - remain >= (run.relics.includes('stampcard') ? 6 : 8) ? 'perfect' : 'overfeed', (preview.value - remain >= (run.relics.includes('stampcard') ? 6 : 8) ? 'PERFECT +' : 'OVERFEED x') + (preview.value - remain >= (run.relics.includes('stampcard') ? 6 : 8) ? (preview.value - remain) : (preview.value / Math.max(1, remain)).toFixed(2))) : 'NEED ' + (remain - preview.value) + ' MORE'}</span></span>
         ${preview.notes.length ? `<span class="warn">${esc(preview.notes.join(' - '))}</span>` : ''}</div>`
-        : `<div id="dishpreview">Play cards into the wok in order: <b>BASE - MAIN - FINISH</b>. Click a guest to target them.</div>`}
+        : `<div id="dishpreview">Play cards into the wok in order: <span style="color:#ffcf5c;font-size:16px">BASE - MAIN - FINISH</span>. Click a guest to target them.</div>`}
       <br><button class="btn red" id="servebtn" data-act="serve" ${b.wok.length ? '' : 'disabled'}>
-        SERVE THE DISH</button>
+        ${b.wok.length ? 'SERVE THE DISH' : 'ADD CARDS, THEN SERVE'}</button>
     </div>
-    <div id="energy"><div><b>${num('energy', b.energy)}</b><small>FIRE / ${b.maxEnergy}</small></div></div>
-    <div class="pile" id="drawpile" data-act="deck" title="Draw pile - click to view your deck"><div><b>${b.draw.length}</b><small>DECK</small></div></div>
-    <div class="pile" id="discardpile" title="Discard - the wash basin"><div><b>${b.discard.length}</b><small>WASHED</small></div></div>
-    <div id="hand" style="transform:translateX(-50%) scale(${Math.min(1, 7.4 / Math.max(1, b.hand.length)).toFixed(3)})">${hand}</div>
+    <div id="energy"><div><b>${num('energy', b.energy)}</b><small>${term('fire', 'FIRE')} / ${b.maxEnergy}</small></div></div>
+    <div class="pile" id="drawpile" data-act="deck"><div><b>${b.draw.length}</b><small>${term('deck', 'DECK')}</small></div></div>
+    <div class="pile" id="discardpile"><div><b>${b.discard.length}</b><small>${term('washed', 'WASHED')}</small></div></div>
+    <div id="hand" style="transform:translateX(-50%) scale(${Math.min(1, 5.15 / Math.max(1, b.hand.length)).toFixed(3)})">${hand}</div>
     <button class="btn ${b.wok.length ? 'ghost' : 'teal'}" id="endturn" data-act="endturn">END TURN &#9654;</button>
-    <div id="banner"></div>
   </div>`;
 }
 function tutorialHTML() {
@@ -279,7 +459,7 @@ function tutorialHTML() {
     ['STEP 3 - Click a guest to target them, then SERVE. Match their loved tastes, avoid their hates.', 'Fill the appetite bowl before patience runs out.'],
     ['That is the whole job, chef. Now survive the lane: 15 rooms, one King.', 'Good luck - the lanterns are lit.'],
   ][step];
-  return `<div id="tutorial" class="panel">${lines[0]}<small>${lines[1]}</small></div>`;
+  return `<div id="tutorial" class="panel">${lines[0]}<small>${lines[1]} Dotted words explain themselves - hover or tap one.</small></div>`;
 }
 function rewardHTML() {
   const p = pending;
@@ -370,16 +550,36 @@ function overlayHTML(title, body) {
   return `<div id="overlay"><div class="panel"><h2 class="screentitle" style="font-size:34px">${title}</h2>${body}
     <div style="text-align:center;margin-top:20px"><button class="btn" data-act="closeoverlay">CLOSE</button></div></div></div>`;
 }
+let overlayReturnFocus = null;
 function showOverlay(html) {
   const old = $('#overlay'); if (old) old.remove();
-  ui.insertAdjacentHTML('beforeend', html); bind();
+  overlayReturnFocus = document.activeElement;
+  $('#stage').insertAdjacentHTML('beforeend', html); bind();
+  const close = $('#overlay [data-act="closeoverlay"]');
+  if (close) close.focus();
 }
 function closeOverlay() {
   const ov = $('#overlay'); if (ov) ov.remove();
+  if (overlayReturnFocus && overlayReturnFocus.isConnected) overlayReturnFocus.focus();
+  overlayReturnFocus = null;
   if (pending && pending.paidPick) { // paid for a pick, changed your mind: refund
     run.gold += pending.paidAmount || 0; pending.paidPick = false; pending.paidAmount = 0;
     toast('Gold refunded'); render();
   }
+}
+function comfortOverlay() {
+  const onOff = (v) => v ? 'ON' : 'OFF';
+  showOverlay(overlayHTML('COMFORT', `<div style="max-width:620px;margin:10px auto 0">
+    <div class="comfortrow"><div>Screen shake<small>Scene only - the HUD never shakes.</small></div>
+      <button class="btn ghost" data-comfort="shake">${onOff(comfort.shake)}</button></div>
+    <div class="comfortrow"><div>Flashes<small>Red vignette on walkouts, at most 3 per second.</small></div>
+      <button class="btn ghost" data-comfort="flash">${onOff(comfort.flash)}</button></div>
+    <div class="comfortrow"><div>Motion<small>Reduced calms particles and looping animation; Off stills them.</small></div>
+      <button class="btn ghost" data-comfort="motion">${comfort.motion.toUpperCase()}</button></div>
+    <div class="comfortrow"><div>Volume<small>Music and effects. M mutes.</small></div>
+      <input type="range" min="0" max="100" value="${Math.round(comfort.volume * 100)}" data-comfort-vol aria-label="Volume"></div>
+    <p style="font-size:13px;color:#cfc4a8;margin-top:12px">Settings save on this device and never change the rules, balance or timing.</p>
+  </div>`));
 }
 function helpOverlay() {
   showOverlay(overlayHTML('HOW TO PLAY', `<div style="font-size:16px;line-height:1.6;max-width:820px;margin-top:14px">
@@ -400,7 +600,13 @@ function helpOverlay() {
     rest to heal or upgrade, gamble on night events, and collect 24 rule-bending relics from 82 cards and 18 customers. Four flavours of build:
     fierce-heat speed, slow-braise patience, spicy chains, sweet reputation.</p>
     <p style="margin-top:10px"><b style="color:#ffcf5c">Keys.</b> 1-7 play a card, Enter serve, E end turn,
-    arrows switch guest, D deck, H help, M mute. Your run auto-saves.</p></div>`));
+    arrows switch guest, D deck, H help, M mute. Your run auto-saves.</p>
+    <p style="margin-top:14px"><b style="color:#ffcf5c">Glossary.</b> Dotted words anywhere in the game
+    explain themselves on hover or tap. The full list:</p>
+    <div class="glossgrid">${Object.entries(TERMS).map(([k, v]) =>
+      `<div class="gloss"><b><span class="term" data-term="${k}" tabindex="0">${esc(v[0])}</span></b> - ${esc(v[1])}</div>`).join('')}</div>
+    <p style="margin-top:14px"><b style="color:#ffcf5c">Comfort.</b> The &#9684; button sets screen shake,
+    flashes, motion (full / reduced / off) and volume. Reduced motion is honoured from your system on first visit.</p></div>`));
 }
 function deckOverlay(pickMode = null) {
   const sorted = [...run.deck].sort((a, b) => cardOf(a).name.localeCompare(cardOf(b).name));
@@ -416,6 +622,7 @@ function deckOverlay(pickMode = null) {
 
 // ---------- flow ----------
 function startRun(seed, mode = 'classic') {
+  runGen++; lockBriefly();
   run = newRun(seed, mode); battle = null; pending = null; screen = 'map'; target = 0; resolving = false; shownNums.clear(); shownBars.clear();
   if (mode === 'bossrush') startBossFight();
   save(); render();
@@ -433,6 +640,8 @@ function startBossFight() {
   setTimeout(() => banner('BOSS RUSH ' + (run.bossIndex + 1) + ' / 4', g.name.toUpperCase()), 350);
 }
 function enterNode(id) {
+  if (locked()) return;
+  lockBriefly();
   const layer = Number(id.split('-')[0]);
   const node = run.map[layer].find(n => n.id === id);
   run.layer = layer; run.node = id;
@@ -458,7 +667,7 @@ function floater(x, y, text, color = '#ffcf5c', size = 34) {
   const el = document.createElement('div');
   el.className = 'floater'; el.textContent = text;
   el.style.cssText = `left:${x}px;top:${y}px;color:${color};font-size:${size}px`;
-  ui.appendChild(el); setTimeout(() => el.remove(), 1300);
+  fx.appendChild(el); setTimeout(() => el.remove(), 1300);
 }
 function guestXY(i) {
   const els = document.querySelectorAll('.guest');
@@ -481,15 +690,16 @@ function handleEvents(ev) {
       floater(x, y - 20, `+${e.gold} GOLD`, '#ffd97a', 24);
       scene.burst(x + 60, y + 40, e.perfect ? 42 : 22, '#ffcf5c', 230, 0.9, 5, 160);
       scene.confetti(x + 60, y + 20, e.perfect ? 36 : 16);
-      audio.play('gulp'); audio.play(e.perfect ? 'star' : 'coin'); juice(e.perfect ? 'l' : 'm');
+      audio.play('gulp'); audio.play(e.perfect ? 'star' : 'coin', 0.96 + Math.random() * 0.08);
+      juice(e.perfect ? 'huge' : 'big');
     } else if (e.t === 'walkout') {
       const [x, y] = guestXY(e.guest);
       floater(x - 30, y - 50, `WALKOUT! -${e.dmg} REP`, '#ff6b5e', 30);
-      const v = $('#vignette-bad'); if (v) { v.style.opacity = 1; setTimeout(() => v.style.opacity = 0, 420); }
-      audio.play('bad'); juice('l');
+      flashBad();
+      audio.play('bad', 0.92); juice('huge');
     } else if (e.t === 'phase') {
       banner(e.course.toUpperCase(), 'THE KING DEMANDS MORE');
-      audio.play('phase'); juice('l'); scene.burst(940, 260, 46, '#ff4d6d', 280, 1, 6, 120);
+      audio.play('phase'); juice('huge'); scene.burst(940, 260, 46, '#ff4d6d', 280, 1, 6, 120);
     } else if (e.t === 'serve') {
       banner(e.name.toUpperCase(), `${e.heatName} - CHAIN x${e.chainMul.toFixed(2)}${e.recipe ? ' - SECRET RECIPE!' : ''}`);
       floater(700, 300, e.recipe ? 'SECRET RECIPE!' : 'PLATED!', '#8fe3a8', 30);
@@ -497,9 +707,9 @@ function handleEvents(ev) {
       scene.burst(352, 392, 26, '#ffb84d', 230, 0.7, 4, 200);
       scene.confetti(352, 360, e.recipe ? 30 : 14);
       audio.play('serve'); audio.play('chain' + Math.min(3, e.links || 0));
-      setTimeout(() => audio.play('sizzle'), 90);
-      setTimeout(() => audio.play('plate'), 620);
-      juice('m');
+      setTimeout(() => audio.play('sizzle', 1.06), 90);
+      setTimeout(() => audio.play('plate', 0.97 + Math.random() * 0.06), 620);
+      juice(e.recipe || e.value >= 40 ? 'big' : 'small');
       const gi = e.guest;
       setTimeout(() => { // flying plate, appended after the post-serve render
         const [gx, gy] = guestXY(gi);
@@ -508,9 +718,9 @@ function handleEvents(ev) {
         el.style.left = '316px'; el.style.top = '356px';
         el.style.setProperty('--dx', Math.max(180, (gx - 316) * 0.62) + 'px');
         el.style.setProperty('--dy', (gy - 470) + 'px');
-        ui.appendChild(el); setTimeout(() => el.remove(), 820);
+        fx.appendChild(el); setTimeout(() => el.remove(), 820);
       }, 30);
-    } else if (e.t === 'gold') audio.play('coin');
+    } else if (e.t === 'gold') audio.play('coin', 0.96 + Math.random() * 0.08);
     else if (e.t === 'heckle') toast('A heckler tosses a scallion into your wash basin!');
   }
   const done = ev.find(e => e.t === 'battleDone');
@@ -525,7 +735,9 @@ function handleEvents(ev) {
       pending = { choices: cardChoices(run, rng2, run.relics.includes('chalkmenu') ? 4 : 3, true),
         relic: relicChoice(run, rng2), elite: true, nextBoss: true };
       syncRng(run, rng2);
-      setTimeout(() => { screen = 'reward'; battle = null; resolving = false; save(); render(); audio.play('bell'); }, 1250);
+      forceSave('reward', null, pending);
+      const gen = runGen;
+      setTimeout(() => { if (gen !== runGen) return; screen = 'reward'; battle = null; resolving = false; save(); render(); audio.play('bell'); }, 1250);
       return;
     }
     if (done.boss && run.mode === 'endless' && battle.guests[0].happy) {
@@ -544,19 +756,24 @@ function handleEvents(ev) {
     pending = { choices: cardChoices(run, rng, run.relics.includes('chalkmenu') ? 4 : 3, battle.type === 'elite'),
       relic: battle.type === 'elite' ? relicChoice(run, rng) : null, elite: battle.type === 'elite' };
     syncRng(run, rng);
-    setTimeout(() => { screen = 'reward'; battle = null; resolving = false; save(); render(); audio.play('bell'); }, 1250);
+    forceSave('reward', null, pending);
+    const gen = runGen;
+    setTimeout(() => { if (gen !== runGen) return; screen = 'reward'; battle = null; resolving = false; save(); render(); audio.play('bell'); }, 1250);
   }
 }
 function finishRun() {
   resolving = true;
-  try { localStorage.removeItem('neon-wok-save'); } catch (e) {}
+  forceSave('over', null, null);
+  const gen = runGen;
   setTimeout(() => {
+    if (gen !== runGen) return;
     screen = 'over'; battle = null; resolving = false; render(); audio.play(run.won ? 'win' : 'lose');
     if (run.won) for (let i = 0; i < 5; i++) setTimeout(() =>
       scene.burst(240 + i * 200, 220, 36, ['#ffcf5c', '#ff4d6d', '#2ec4b6'][i % 3], 260, 1.1, 5, 180), i * 180);
   }, 1100);
 }
 function afterRoom() {
+  lockBriefly();
   const nextBoss = pending && pending.nextBoss;
   pending = null;
   if (nextBoss && run.mode === 'bossrush') { startBossFight(); save(); render(); return; }
@@ -565,45 +782,62 @@ function afterRoom() {
 
 // ---------- input ----------
 function bind() {
-  ui.querySelectorAll('[data-act]').forEach(el => el.onclick = () => { el.blur(); act(el.dataset.act); });
-  ui.querySelectorAll('[data-node]').forEach(el => el.onclick = () => enterNode(el.dataset.node));
-  ui.querySelectorAll('[data-hand]').forEach(el => el.onclick = () => playFromHand(Number(el.dataset.hand)));
-  ui.querySelectorAll('[data-wok]').forEach(el => el.onclick = () => {
-    if (resolving) return;
+  const stage = $('#stage');
+  stage.querySelectorAll('[data-act]').forEach(el => el.onclick = () => { el.blur(); act(el.dataset.act); });
+  stage.querySelectorAll('[data-comfort]').forEach(el => el.onclick = () => {
+    const k = el.dataset.comfort;
+    if (k === 'motion') comfort.motion = comfort.motion === 'full' ? 'reduced' : comfort.motion === 'reduced' ? 'off' : 'full';
+    else comfort[k] = !comfort[k];
+    applyComfort(); audio.ensure(); audio.play('click', 1.1); comfortOverlay();
+    const again = $(`#overlay [data-comfort="${k}"]`); if (again) again.focus();
+  });
+  stage.querySelectorAll('[data-comfort-vol]').forEach(el => el.oninput = () => {
+    comfort.volume = Number(el.value) / 100; applyComfort();
+  });
+  // Clickable divs are keyboard-focusable; Enter/Space activates the focused one.
+  stage.querySelectorAll('[data-hand],[data-guest],[data-node],[data-reward],[data-relic],[data-buy],[data-buyrelic],[data-wok],[data-pick]')
+    .forEach(el => { el.tabIndex = 0; el.setAttribute('role', 'button');
+      el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); el.click(); } }; });
+  stage.querySelectorAll('[data-node]').forEach(el => el.onclick = () => enterNode(el.dataset.node));
+  stage.querySelectorAll('[data-hand]').forEach(el => el.onclick = () => playFromHand(Number(el.dataset.hand)));
+  stage.querySelectorAll('[data-wok]').forEach(el => el.onclick = () => {
+    if (resolving || debounced('unplay', 160)) return;
     const r = unplayCard(run, battle, Number(el.dataset.wok));
-    if (r) { audio.play('click'); if (Array.isArray(r)) handleEvents(r); render(); } });
-  ui.querySelectorAll('[data-guest]').forEach(el => el.onclick = () => {
+    if (r) { audio.play('click', 0.8); scene.steam(352, 360, 5); if (Array.isArray(r)) handleEvents(r); render(); } });
+  stage.querySelectorAll('[data-guest]').forEach(el => el.onclick = () => {
     if (resolving || battle.guests[Number(el.dataset.guest)].gone) return;
-    target = Number(el.dataset.guest); audio.ensure(); audio.play('click'); render(); });
-  ui.querySelectorAll('[data-reward]').forEach(el => el.onclick = () => {
-    if (pending.takenCard) return;
-    pending.takenCard = true;
+    target = Number(el.dataset.guest); audio.ensure(); audio.play('click', 1.12); render(); });
+  stage.querySelectorAll('[data-reward]').forEach(el => el.onclick = () => {
+    if (locked() || pending.takenCard) return;
+    pending.takenCard = true; lockBriefly(300);
     run.deck.push(el.dataset.reward); audio.play('star');
     toast(`${CARD[el.dataset.reward].name} joins your deck`);
     if (pending.relic) { pending.choices = []; render(); } else afterRoom();
   });
-  ui.querySelectorAll('[data-relic]').forEach(el => el.onclick = () => {
-    if (pending.takenRelic) return;
-    pending.takenRelic = true;
+  stage.querySelectorAll('[data-relic]').forEach(el => el.onclick = () => {
+    if (locked() || pending.takenRelic) return;
+    pending.takenRelic = true; lockBriefly(300);
     run.relics.push(el.dataset.relic); audio.play('star');
     toast(`${RELIC[el.dataset.relic].name} acquired`);
     if (pending.choices.length) { pending.relic = null; render(); } else afterRoom();
   });
-  ui.querySelectorAll('[data-buy]').forEach(el => el.onclick = () => {
+  stage.querySelectorAll('[data-buy]').forEach(el => el.onclick = () => {
+    if (locked()) return;
     const price = Number(el.dataset.price);
     if (run.gold < price) return;
-    run.gold -= price; run.deck.push(el.dataset.buy);
+    lockBriefly(260); run.gold -= price; run.deck.push(el.dataset.buy);
     pending.stock.cards = pending.stock.cards.filter(c => c.id !== el.dataset.buy);
     audio.play('coin'); save(); render();
   });
-  ui.querySelectorAll('[data-buyrelic]').forEach(el => el.onclick = () => {
+  stage.querySelectorAll('[data-buyrelic]').forEach(el => el.onclick = () => {
+    if (locked()) return;
     const price = Number(el.dataset.price);
     if (run.gold < price) return;
-    run.gold -= price; run.relics.push(el.dataset.buyrelic); pending.stock.relic = null;
+    lockBriefly(260); run.gold -= price; run.relics.push(el.dataset.buyrelic); pending.stock.relic = null;
     audio.play('star'); save(); render();
   });
-  ui.querySelectorAll('[data-event]').forEach(el => el.onclick = () => applyEvent(Number(el.dataset.event)));
-  ui.querySelectorAll('[data-pick]').forEach(el => el.onclick = () => applyPick(el.dataset.pick, el.dataset.pickmode));
+  stage.querySelectorAll('[data-event]').forEach(el => el.onclick = () => { if (!locked()) applyEvent(Number(el.dataset.event)); });
+  stage.querySelectorAll('[data-pick]').forEach(el => el.onclick = () => { if (!locked()) applyPick(el.dataset.pick, el.dataset.pickmode); });
 }
 function applyPick(inst, mode) {
   const i = run.deck.indexOf(inst);
@@ -634,27 +868,33 @@ function applyEvent(i) {
   afterRoom(); toast(notes.join(' - '));
 }
 function playFromHand(i) {
-  if (screen !== 'battle' || !battle || resolving) return;
+  if (screen !== 'battle' || !battle || resolving || debounced('play', 160)) return;
   audio.ensure();
   const ev = playCard(run, battle, i);
   if (!ev) { toast(battle.wok.length >= 3 ? 'The wok holds 3 cards - serve it!' : 'Not enough Fire for that card'); return; }
   scene.toss = Math.max(scene.toss, 0.55);
   scene.burst(352, 392, 9, '#ffb84d', 150, 0.5, 3.4, 190);
-  audio.play('sizzle'); juice('s');
+  audio.play('card', 0.95 + battle.wok.length * 0.07);
+  audio.play('sizzle', 0.88 + battle.heat * 0.045);
+  juice('tiny');
   handleEvents(ev);
   if (screen === 'battle') render();
 }
 function act(a) {
   audio.ensure();
-  if (a === 'new') { audio.play('bell'); startRun((Date.now() % 2147483647) || 1, 'classic'); }
+  if (a === 'new') { audio.play('bell');
+    const mode = run ? run.mode : 'classic'; // ONE MORE NIGHT keeps the mode you just played
+    startRun(mode === 'daily' ? dailySeed() : (Date.now() % 2147483647) || 1, mode); }
   else if (a === 'daily') { audio.play('bell'); startRun(dailySeed(), 'daily'); }
   else if (a === 'endless') { audio.play('bell'); startRun((Date.now() % 2147483647) || 1, 'endless'); }
   else if (a === 'bossrush') { audio.play('phase'); startRun((Date.now() % 2147483647) || 1, 'bossrush'); }
   else if (a === 'continue') { const s = loadSave(); if (s) {
+    runGen++; lockBriefly();
     run = s.run; battle = s.battle || null; pending = s.pending || null;
     target = s.target || 0; resolving = false; shownNums.clear(); shownBars.clear();
     if (pending && pending.paidPick) { run.gold += pending.paidAmount || 0; pending.paidPick = false; pending.paidAmount = 0; }
-    if (s.screen && s.screen !== 'title' && s.screen !== 'over' && (s.screen !== 'battle' || battle)
+    if (s.screen === 'over') { screen = 'over'; battle = null; pending = null; render(); }
+    else if (s.screen && s.screen !== 'title' && (s.screen !== 'battle' || battle)
         && (!['reward', 'shop', 'event'].includes(s.screen) || pending)) {
       screen = s.screen; render();
     } else if (run.mode === 'bossrush') { startBossFight(); render(); }
@@ -665,11 +905,11 @@ function act(a) {
   else if (a === 'deck') { if (run) deckOverlay(); }
   else if (a === 'closeoverlay') closeOverlay();
   else if (a === 'mute') { muted = !muted; audio.setMuted(muted); render(); }
-  else if (a === 'shake') { reduceShake = !reduceShake; toast(reduceShake ? 'Screen shake off' : 'Screen shake on'); }
+  else if (a === 'comfort') comfortOverlay();
   else if (a === 'restart') { if (confirm('Abandon this night and start over?'))
     startRun(run && run.mode === 'daily' ? dailySeed() : (Date.now() % 2147483647) || 1, run ? run.mode : 'classic'); }
   else if (a === 'serve') {
-    if (!battle || !battle.wok.length || resolving) return;
+    if (!battle || !battle.wok.length || resolving || debounced('serve', 300)) return;
     if (battle.guests[target] && battle.guests[target].gone)
       target = battle.guests.findIndex(g => !g.gone);
     const ev = serveDish(run, battle, target);
@@ -681,27 +921,33 @@ function act(a) {
     }
   }
   else if (a === 'endturn') {
-    if (!battle || battle.done || resolving) return;
-    audio.play('turn');
+    if (!battle || battle.done || resolving || debounced('endturn', 420)) return;
+    // a double-click must not skip a whole second turn
+    audio.play('turn', 0.97 + Math.random() * 0.06);
+    scene.steam(352, 356, 14); juice('small');
     const ev = endTurn(run, battle);
     handleEvents(ev);
     if (screen === 'battle') render();
   }
-  else if (a === 'skipreward') { if (pending && (pending.takenCard || pending.takenRelic)) return; gainGold(run, 25); audio.play('coin'); afterRoom(); }
-  else if (a === 'leaveshop') afterRoom();
+  else if (a === 'skipreward') { if (locked() || (pending && (pending.takenCard || pending.takenRelic))) return; gainGold(run, 25); audio.play('coin'); afterRoom(); }
+  else if (a === 'leaveshop') { if (!locked()) afterRoom(); }
   else if (a === 'removecard') { if (run.deck.length <= 5) toast('A deck needs at least 5 cards');
     else if (run.gold >= pending.stock.removePrice) {
     run.gold -= pending.stock.removePrice; pending.paidPick = true; pending.paidAmount = pending.stock.removePrice; deckOverlay('remove'); } }
   else if (a === 'upgradecard') { if (!run.deck.some(inst => !isUp(inst))) toast('Every card is already upgraded');
     else if (run.gold >= pending.stock.upgradePrice) {
     run.gold -= pending.stock.upgradePrice; pending.paidPick = true; pending.paidAmount = pending.stock.upgradePrice; deckOverlay('upgrade'); } }
-  else if (a === 'restheal') { run.rep = Math.min(run.maxRep, run.rep + 8); audio.play('star'); afterRoom(); toast('+8 reputation'); }
+  else if (a === 'restheal') { if (locked()) return; run.rep = Math.min(run.maxRep, run.rep + 8); audio.play('star'); afterRoom(); toast('+8 reputation'); }
   else if (a === 'restupgrade') { if (!run.deck.some(inst => !isUp(inst))) toast('Every card is already upgraded'); else deckOverlay('upgrade'); }
   else if (a === 'restremove') { if (run.deck.length <= 5) toast('A deck needs at least 5 cards'); else deckOverlay('remove'); }
 }
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeOverlay(); return; }
+  if (e.key === 'Escape') { hideTip(); closeOverlay(); return; }
+  if (e.repeat) return; // holding a key is one press, not a stream of turns/serves
   if ($('#overlay')) return;
+  const ae = document.activeElement;
+  if ((e.key === ' ' || e.key === 'Enter') && ae && ae !== document.body
+      && (ae.tagName === 'BUTTON' || ae.getAttribute('role') === 'button')) return;
   if (screen === 'title' && (e.key === 'Enter' || e.key === ' ')) { act('new'); return; }
   const k = e.key.toLowerCase();
   if (k === 'h') helpOverlay();
@@ -716,7 +962,7 @@ addEventListener('keydown', (e) => {
       if (!alive.length || resolving) return;
       const cur = alive.indexOf(target);
       target = alive[(cur + (k === 'arrowright' ? 1 : alive.length - 1)) % alive.length];
-      render();
+      audio.play('click', 1.12); render();
     }
   }
 });
@@ -744,8 +990,7 @@ function stageShot(kind) {
     battle.draw = run.deck.slice(0, 9); battle.discard = run.deck.slice(0, 7);
     battle.energy = 2; battle.heat = 5; target = 0; screen = 'battle';
     render();
-    const pv = dishPreview(battle.wok, battle.heat, king, run);
-    banner('MALA CRAYFISH', `WOK HEI x${pv.heatMul} - CHAIN x${pv.chainMul.toFixed(2)} - SECRET RECIPE!`);
+    // no banner in the cover staging: every HUD element stays unobstructed
     scene.steam(352, 350, 16); scene.burst(352, 392, 26, '#ffb84d', 210, 0.8, 4, 200);
   } else if (kind === 'map') {
     run.mode = 'endless'; run.endlessNight = 1;
