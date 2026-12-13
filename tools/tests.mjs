@@ -1,15 +1,18 @@
 // Unit tests for the pure engine: order chain, heat, patience, recipes, seed determinism, map.
 import assert from 'node:assert';
-import { newRun, startBattle, playCard, unplayCard, serveDish, endTurn, dishPreview, makeRng, genMap } from '../game/src/engine.js';
-import { CARDS, GUESTS, RELICS, EVENTS } from '../game/src/data.js';
+import { newRun, startBattle, playCard, unplayCard, serveDish, endTurn, dishPreview, makeRng, genMap, dailySeed, BOSS_QUEUE } from '../game/src/engine.js';
+import { CARDS, GUESTS, RELICS, EVENTS, RECIPES } from '../game/src/data.js';
 
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('ok -', name); };
 
-ok('content counts: 64 cards 34/20/10, 15 guests, 18 relics, 10 events', () => {
-  assert.equal(CARDS.length, 64);
-  assert.deepEqual(CARDS.reduce((a, c) => (a[c.rarity]++, a), { c: 0, u: 0, r: 0 }), { c: 34, u: 20, r: 10 });
-  assert.deepEqual(CARDS.reduce((a, c) => (a[c.kind]++, a), { ing: 0, tech: 0, sig: 0 }), { ing: 36, tech: 16, sig: 12 });
-  assert.equal(GUESTS.length, 15); assert.equal(RELICS.length, 18); assert.equal(EVENTS.length, 10);
+ok('content counts: 82 cards 43/28/11, 18 guests, 24 relics, 12 events, 16 recipes', () => {
+  assert.equal(CARDS.length, 82);
+  assert.deepEqual(CARDS.reduce((a, c) => (a[c.rarity]++, a), { c: 0, u: 0, r: 0 }), { c: 43, u: 28, r: 11 });
+  assert.deepEqual(CARDS.reduce((a, c) => (a[c.kind]++, a), { ing: 0, tech: 0, sig: 0 }), { ing: 44, tech: 21, sig: 17 });
+  assert.equal(GUESTS.length, 18); assert.equal(RELICS.length, 24); assert.equal(EVENTS.length, 12);
+  assert.equal(RECIPES.length, 16);
+  assert.equal(new Set(CARDS.map(c => c.id)).size, 82);
+  assert.equal(new Set(GUESTS.map(g => g.id)).size, 18);
 });
 ok('order chain: base-main-finish beats finish-main-base', () => {
   const run = newRun(1);
@@ -99,5 +102,28 @@ ok('end turn refills fire, cools heat, fires intents', () => {
   endTurn(run, b);
   assert.equal(b.energy, b.maxEnergy); assert.equal(b.heat, 4);
   assert.equal(b.guests[0].app, app0 + 6); assert.equal(b.hand.length, 5);
+});
+ok('modes: daily seed is date-stable, boss rush queues 4 bosses, endless scales appetite', () => {
+  assert.equal(dailySeed(new Date(2026, 11, 13)), 20261213);
+  const rush = newRun(7, 'bossrush');
+  assert.deepEqual(rush.bossQueue, BOSS_QUEUE);
+  rush.layer = 14;
+  const seen = [];
+  for (let i = 0; i < 4; i++) { rush.bossIndex = i;
+    seen.push(startBattle(rush, 'bossrush', makeRng(3)).guests[0].id); }
+  assert.deepEqual(seen, ['inspector', 'rival', 'queen', 'king']);
+  const calm = newRun(7, 'endless'); calm.layer = 0;
+  const hungry = newRun(7, 'endless'); hungry.layer = 0; hungry.endlessNight = 3;
+  const a = startBattle(calm, 'battle', makeRng(5)).guests[0].app;
+  const b = startBattle(hungry, 'battle', makeRng(5)).guests[0].app;
+  assert.ok(b > a, `${b} > ${a}`);
+});
+ok('new relics and flavour boosts change dish maths', () => {
+  const run = newRun(1);
+  const guest = { likes: [], hates: [] };
+  const plain = dishPreview(['miso', 'wonton', 'perilla'], 3, guest, run);
+  run.relics.push('dawncrate');
+  const boosted = dishPreview(['miso', 'wonton', 'perilla'], 3, guest, run);
+  assert.ok(boosted.value > plain.value);
 });
 console.log(`\n${n} tests passed`);
