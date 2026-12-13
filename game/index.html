@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Neon Wok: Last Order</title>
+<title>Neon Wok: Last Order - 64 cards, 18 relics, 15 floors, 15 customers</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-user-select: none; user-select: none; }
   html, body { height: 100%; background: #07091a; overflow: hidden;
@@ -43,15 +43,15 @@
     border: 1.5px solid rgba(255,255,255,.25); font-size: 17px; font-weight: 900; }
   .iconbtn:hover { border-color: #ffcf5c; }
   /* ---------- cards ---------- */
-  .card { position: relative; width: 152px; height: 214px; border-radius: 14px; flex: none;
+  .card { position: relative; width: 168px; height: 238px; border-radius: 14px; flex: none;
     background: linear-gradient(170deg, #fff8ea, #f3e2c2 62%, #e7cf9f); color: #33241a;
     border: 3px solid #8a6d4b; box-shadow: 0 12px 26px rgba(0,0,0,.55);
     padding: 26px 10px 8px; text-align: center; transition: transform .14s cubic-bezier(.34,1.56,.64,1), box-shadow .14s; }
-  .card .art { height: 70px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 6px;
+  .card .art { height: 82px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 6px;
     border: 2px solid rgba(51,36,26,.25); overflow: hidden; }
-  .card h4 { font-size: 15px; line-height: 1.05; min-height: 31px; }
-  .card .feed { font-size: 12px; font-weight: 900; color: #b3541e; }
-  .card p { font-size: 11px; line-height: 1.25; color: #5d4632; margin-top: 2px; }
+  .card h4 { font-size: 17px; line-height: 1.05; min-height: 31px; }
+  .card .feed { font-size: 13.5px; font-weight: 900; color: #b3541e; }
+  .card p { font-size: 12px; line-height: 1.25; color: #5d4632; margin-top: 2px; }
   .card .cost { position: absolute; top: -11px; left: -11px; width: 38px; height: 38px; border-radius: 50%;
     background: radial-gradient(circle at 35% 30%, #ffe9a8, #f49b33 70%); border: 3px solid #8a4d10;
     display: grid; place-items: center; font-size: 19px; font-weight: 900; color: #4a2405; z-index: 3;
@@ -70,19 +70,19 @@
   .card.dim { filter: grayscale(.55) brightness(.72); }
   #hand { position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%);
     display: flex; justify-content: center; z-index: 30; height: 250px; align-items: flex-end; }
-  #hand .card { margin: 0 -12px; transform-origin: 50% 115%; }
+  #hand .card { margin: 0 -16px; transform-origin: 50% 115%; }
   #hand .card.playable:hover { transform: translateY(-56px) rotate(0deg) scale(1.14) !important; z-index: 60;
     box-shadow: 0 26px 44px rgba(0,0,0,.65); }
   /* ---------- battle ---------- */
-  #guests { position: absolute; top: 58px; right: 22px; width: 636px; display: flex; gap: 12px;
+  #guests { position: absolute; top: 54px; right: 16px; width: 760px; display: flex; gap: 12px;
     justify-content: flex-end; z-index: 20; }
-  .guest { width: 200px; text-align: center; position: relative; cursor: pointer;
+  .guest { width: 252px; text-align: center; position: relative; cursor: pointer;
     transition: transform .15s; }
   .guest:hover { transform: translateY(-3px); }
   .guest.target .gcard { border-color: #ffcf5c; box-shadow: 0 0 0 3px rgba(255,207,92,.8), 0 18px 36px rgba(0,0,0,.55); }
   .guest.gone { opacity: .38; filter: grayscale(.8); pointer-events: none; }
-  .intent { display: inline-block; max-width: 196px; background: #fff8ea; color: #33241a; font-weight: 900;
-    font-size: 12.5px; padding: 6px 10px; border-radius: 12px; position: relative; z-index: 4;
+  .intent { display: inline-block; max-width: 248px; background: #fff8ea; color: #33241a; font-weight: 900;
+    font-size: 14px; padding: 7px 12px; border-radius: 12px; position: relative; z-index: 4;
     box-shadow: 0 6px 16px rgba(0,0,0,.45); border: 2px solid #8a6d4b; }
   .intent::after { content: ""; position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%);
     border: 5px solid transparent; border-top: 7px solid #fff8ea; }
@@ -91,7 +91,7 @@
   .gcard { margin-top: 9px; background: linear-gradient(175deg, rgba(38,32,62,.92), rgba(20,18,40,.94));
     border: 2.5px solid rgba(255,255,255,.28); border-radius: 16px; padding: 6px 9px 10px;
     box-shadow: 0 16px 32px rgba(0,0,0,.5); }
-  .gcard h4 { font-size: 16px; line-height: 1.1; }
+  .gcard h4 { font-size: 19px; line-height: 1.1; }
   .gcard .title { font-size: 10.5px; color: #ffcf5c; font-weight: 800; letter-spacing: .4px; min-height: 13px; }
   .bowlbar { height: 17px; background: rgba(0,0,0,.55); border-radius: 4px 4px 12px 12px; overflow: hidden;
     border: 1.5px solid rgba(255,255,255,.3); position: relative; margin-top: 5px; }
@@ -105,9 +105,9 @@
   @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.1); } }
   .tastes { font-size: 11px; font-weight: 800; margin-top: 5px; line-height: 1.5; }
   .tastes .like { color: #8fe3a8; } .tastes .hate { color: #ff9a8a; }
-  #wokui { position: absolute; left: 96px; top: 174px; width: 512px; z-index: 22; text-align: center; }
+  #wokui { position: absolute; left: 64px; top: 158px; width: 572px; z-index: 22; text-align: center; }
   #slots { display: flex; gap: 10px; justify-content: center; }
-  .slot { width: 104px; height: 80px; border-radius: 13px; border: 2.5px dashed rgba(255,207,92,.75);
+  .slot { width: 122px; height: 94px; border-radius: 13px; border: 2.5px dashed rgba(255,207,92,.75);
     background: rgba(12,12,30,.55); display: grid; place-items: center; color: rgba(246,239,224,.85);
     font-size: 11px; font-weight: 900; letter-spacing: .6px; padding: 5px; cursor: pointer; }
   .slot.filled { border-style: solid; background: linear-gradient(170deg, #fff8ea, #f0dcb4); color: #33241a;
@@ -122,12 +122,25 @@
   #heatbar i.on { opacity: 1; }
   #heatlabel { font-size: 13px; font-weight: 900; letter-spacing: 1px; margin-top: 3px;
     text-shadow: 0 2px 6px #000; }
-  #dishpreview { margin: 7px auto 0; display: inline-block; max-width: 408px; padding: 7px 16px;
+  #dishpreview { margin: 7px auto 0; display: inline-block; max-width: 540px; padding: 9px 18px;
     background: rgba(10,12,30,.82); border: 1.5px solid rgba(255,207,92,.6); border-radius: 12px;
-    font-size: 13.5px; font-weight: 800; }
-  #dishpreview b { color: #ffcf5c; font-size: 19px; }
+    font-size: 15px; font-weight: 800; }
+  #dishpreview b { color: #ffcf5c; font-size: 24px; }
   #dishpreview .warn { color: #ff9a8a; }
-  #servebtn { margin-top: 8px; font-size: 18px; padding: 11px 28px; transform: translateX(-138px); }
+  #servebtn { margin-top: 9px; font-size: 20px; padding: 13px 34px; }
+  #chainstrip { display: inline-flex; background: rgba(10,12,30,.82); border: 1.5px solid rgba(255,107,94,.6); border-radius: 999px; padding: 5px 16px; justify-content: center; align-items: center; gap: 7px; margin-bottom: 8px;
+    font-weight: 900; letter-spacing: 1px; font-size: 17px; text-shadow: 0 2px 8px #000; }
+  #chainstrip .pep { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%;
+    background: rgba(217,58,43,.28); border: 2px solid rgba(255,107,94,.55); opacity: .32; filter: grayscale(.8); }
+  #chainstrip .pep.on { opacity: 1; filter: none; background: rgba(217,58,43,.85);
+    box-shadow: 0 0 16px rgba(255,80,50,.9); animation: pulse .55s infinite alternate; }
+  #chainstrip .chainval { color: #ffcf5c; font-size: 22px; }
+  #versus { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 2px; }
+  #versus .vs { color: #ff6b5e; font-size: 15px; letter-spacing: 1px; }
+  #versus .remain { color: #a9d6e5; } #versus .serveval { color: #8fe3a8; }
+  .intent .patpill { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 999px;
+    background: #123c38; color: #8fe3d8; font-size: 12px; letter-spacing: .6px; }
+  .intent .patpill.low { background: #5d1220; color: #ffb3a8; }
   #energy { position: absolute; left: 26px; bottom: 26px; width: 104px; height: 104px; border-radius: 50%; z-index: 34;
     background: radial-gradient(circle at 35% 28%, #ffe9a8, #f49b33 62%, #c25e10);
     border: 5px solid #7e3f08; display: grid; place-items: center; text-align: center;
