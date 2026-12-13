@@ -141,8 +141,8 @@ function mapHTML() {
   return `<div class="screen"><div style="padding-top:62px">
     <h2 class="screentitle">THE NIGHT MARKET</h2>
     <p class="screensub">Pick the next room. The lane ends at the final room: the King of the Night Market, three courses deep.</p>
-    <p style="text-align:center;font-weight:900;letter-spacing:1.5px;color:#8fe3d8;text-shadow:0 2px 8px #000;margin:-12px 0 10px;position:relative;z-index:6">${(MODES[run.mode] || MODES.classic).name}${run.mode === 'endless' ? ' - NIGHT ' + (run.endlessNight + 1) : ''} - 82 CARDS - 24 RELICS - 18 CUSTOMERS - 16 RECIPES</p>
-    <div id="mapwrap">${acts}<svg width="${W}" height="${H}" style="position:absolute;inset:0">${paths}</svg>${nodes}</div>
+    <p style="text-align:center;font-weight:900;letter-spacing:1.5px;color:#8fe3d8;text-shadow:0 2px 8px #000;margin:2px 0 10px;position:relative;z-index:6">${(MODES[run.mode] || MODES.classic).name}${run.mode === 'endless' ? ' - NIGHT ' + (run.endlessNight + 1) : ''} - 82 CARDS - 24 RELICS - 18 CUSTOMERS - 16 RECIPES</p>
+    <div id="mapwrap"><div style="position:absolute;inset:0;display:flex;border-radius:20px;overflow:hidden"><div style="flex:1;background:linear-gradient(180deg,rgba(217,58,43,.10),transparent 55%)"></div><div style="flex:1;background:linear-gradient(180deg,rgba(46,196,182,.09),transparent 55%)"></div><div style="flex:1;background:linear-gradient(180deg,rgba(255,207,92,.12),transparent 55%)"></div></div>${acts}<div style="position:absolute;left:16px;bottom:12px;z-index:6;background:rgba(8,9,26,.82);border:1.5px solid rgba(255,255,255,.25);border-radius:999px;padding:6px 16px;font-size:12.5px;font-weight:900"><span style="color:#2ec4b6">● YOU</span> &nbsp;<span style="color:#ffcf5c">● NEXT</span> &nbsp;<span style="color:#9a93b8">● DONE</span></div><svg width="${W}" height="${H}" style="position:absolute;inset:0">${paths}</svg>${nodes}</div>
   </div></div>`;
 }
 function availableNodes() {
@@ -159,7 +159,7 @@ function guestHTML(g, i) {
   const mood = g.gone ? 'calm' : pct >= 75 ? 'happy' : g.pat <= 4 ? 'angry' : pct < 35 ? 'hungry' : 'calm';
   return `<div class="guest ${i === target ? 'target' : ''} ${g.gone ? 'gone' : ''} ${g.fedThisTurn ? 'fed' : ''}" data-guest="${i}">
     <div class="intent"><b>${intent[0]}</b><span class="sub">${intent[1]}</span><span class="patpill ${g.pat <= 4 ? 'low' : ''}">PATIENCE ${Math.max(0, g.pat)} - next: ${intent[1].toLowerCase()}</span></div>
-    <div class="gcard">${guestArt({ ...meta, id: g.id }, (g.id === 'king' || g.id === 'queen') ? 176 : 148, mood)}
+    <div class="gcard">${guestArt({ ...meta, id: g.id }, (g.id === 'king' || g.id === 'queen') ? 158 : 138, mood)}
       <h4>${esc(g.name)}</h4><div class="title">${esc(g.course || g.title)}</div>
       <div class="bowlbar"><i style="width:${pct}%"></i><span>APPETITE ${g.fed} / ${g.app}</span></div>
       <div class="patrow"><span style="color:#8fe3d8">Intent fires at turn end</span>
@@ -294,7 +294,7 @@ function overHTML() {
   const won = run.won, s = run.stats;
   const stars = won ? (run.rep >= 16 ? 3 : run.rep >= 8 ? 2 : 1) : 0;
   return `<div class="screen"><div class="centercol" style="justify-content:flex-start;padding-top:58px">
-    <div style="font-size:52px;line-height:1;color:#ffcf5c;text-shadow:0 0 30px rgba(255,184,77,.9)">${won ? '&#9733;'.repeat(stars) + '<span style="opacity:.3">' + '&#9733;'.repeat(3 - stars) + '</span>' : '&#9734;'}</div>
+    <div style="display:flex;align-items:center;gap:18px">${won ? guestArt({ ...GUEST.king, id: 'king' }, 86, 'happy') : ''}<div style="font-size:52px;line-height:1;color:#ffcf5c;text-shadow:0 0 30px rgba(255,184,77,.9)">${won ? '&#9733;'.repeat(stars) + '<span style="opacity:.3">' + '&#9733;'.repeat(3 - stars) + '</span>' : '&#9734;'}</div></div>
     <h2 class="screentitle" style="font-size:58px">${won ? 'LEGENDARY LAST ORDER' : 'THE LANTERNS GO OUT'}</h2>
     <p class="screensub" style="max-width:760px">${won
       ? 'The King of the Night Market sets down his chopsticks, closes his eyes, and smiles. Your stall becomes the story every night market tells.'

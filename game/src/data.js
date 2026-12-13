@@ -43,7 +43,7 @@ C(['wagyu','Wagyu Skewers','ing','r',2,15,'umami','main','meat','#b03050','Marbl
 C(['truffle','Truffle Fried Rice','ing','r',2,14,'umami','main','rice','#8a7a5c','Earthy perfume over gold rice.']),
 C(['lobster','Ginger Lobster','ing','r',2,16,'umami fresh','main','shrimp','#e4572e','The whole stall turns to look.']),
 C(['birdnest','Bird Nest Soup','ing','u',1,11,'sweet fresh','finish','bowl','#f2e3c9','Delicate, restorative. Restore 2 Rep.',{rep:2}]),
-C(['durian','Durian','ing','u',2,13,'sweet','finish','fruit','#c9b458','King of fruit. The lane holds its breath.']),
+C(['durian','Durian','ing','u',2,13,'sweet','finish','durian','#c9b458','King of fruit. The lane holds its breath.']),
 C(['wonton','Pork Wontons','ing','c',1,8,'umami','main','bun','#f0dcb4','Silk purses in clear broth.']),
 C(['scallop','Seared Scallops','ing','u',1,10,'fresh umami','main','clam','#f2d8c9','Golden crust, pearly centre.']),
 C(['bamboo','Pickled Bamboo','ing','c',1,6,'fresh sour','main','greens','#b8c98a','Funky crunch, market perfume.']),
@@ -168,7 +168,7 @@ R(['stampcard','Stamp Card','qr','#ef8fb5','Perfect dishes need only 6 overflow.
 R(['picklecrock','Pickle Crock','jar','#9bc53d','Sour dishes feed +30%.',115]),
 R(['dawncrate','Dawn Greens Crate','bag','#58b368','Fresh dishes feed +30%.',115]),
 R(['tipjar','Brass Tip Jar','crystal','#f4b942','+4 gold every time you serve.',120]),
-R(['chalkmenu','Chalk Menu Board','table','#5aa9a3','Card rewards offer 4 choices.',145]),
+R(['chalkmenu','Chalk Menu Board','chalkboard','#5aa9a3','Card rewards offer 4 choices.',145]),
 ];
 export const RELIC = Object.fromEntries(RELICS.map(r=>[r.id,r]));
 export const EVENTS = [

@@ -52,8 +52,7 @@ export class Scene {
     const g = c.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#0b1026'); g.addColorStop(0.45, '#1a1e3d'); g.addColorStop(0.72, '#33233d'); g.addColorStop(1, '#1c1426');
     c.fillStyle = g; c.fillRect(0, 0, W, H);
-    c.fillStyle = '#f5ecd7'; c.beginPath(); c.arc(1158, 74, 30, 0, 7); c.fill();
-    c.fillStyle = 'rgba(245,236,215,0.16)'; c.beginPath(); c.arc(1158, 74, 52, 0, 7); c.fill();
+    if (this.mode === 'title') { c.fillStyle = 'rgba(245,236,215,0.14)'; c.beginPath(); c.arc(640, 104, 58, 0, 7); c.fill(); c.fillStyle = '#f5ecd7'; c.beginPath(); c.arc(640, 104, 27, 0, 7); c.fill(); }
     c.fillStyle = 'rgba(255,255,255,0.75)';
     for (const [x, y, r] of this.stars) { c.globalAlpha = 0.35 + 0.4 * Math.abs(Math.sin(this.t + x)); c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
     c.globalAlpha = 1;
@@ -83,9 +82,9 @@ export class Scene {
   signs(c) {
     // Background signage stays dim and at the edges so UI subjects own the frame.
     const all = [
-      ['TEA', 1192, 240, '#ffb84d', 24], ['MALA', 1148, 404, '#ff4d6d', 24],
-      ['BBQ', 80, 262, '#2ec4b6', 22], ['DUMPLING', 104, 352, '#ffb84d', 19]];
-    const signs = this.mode === 'battle' ? all.slice(0, 2) : all;
+      ['TEA', 1120, 250, '#ffb84d', 22], ['MALA', 1106, 404, '#ff4d6d', 22],
+      ['BBQ', 96, 262, '#2ec4b6', 20], ['DUMPLING', 118, 352, '#ffb84d', 17]];
+    const signs = this.mode === 'title' ? all : [];
     c.textAlign = 'center';
     for (const [txt, x, y, col, size] of signs) {
       c.save(); c.globalAlpha = this.mode === 'battle' ? 0.34 : 0.5;
@@ -99,7 +98,7 @@ export class Scene {
     }
   }
   lanterns(c) {
-    c.save(); if (this.mode === 'bg') c.globalAlpha = 0.5;
+    c.save(); c.globalAlpha = this.mode === 'title' ? 1 : 0.72;
     for (let row = 0; row < 2; row++) {
       const y0 = 34 + row * 58, sag = 42 - row * 8;
       c.strokeStyle = 'rgba(20,16,30,0.8)'; c.lineWidth = 2.5; c.beginPath();
@@ -144,7 +143,7 @@ export class Scene {
     c.restore();
   }
   crowdLayer(c, dt) {
-    c.fillStyle = 'rgba(10,10,24,0.78)';
+    c.fillStyle = 'rgba(10,10,24,0.55)';
     for (const p of this.crowd) {
       p.x += p.v * dt; if (p.x > 1340) p.x = -60;
       const bob = Math.abs(Math.sin(this.t * 5 + p.ph)) * 4, y = 512 - bob, s = p.s;
@@ -176,10 +175,6 @@ export class Scene {
     g.addColorStop(0, '#cfd8dc'); g.addColorStop(0.12, '#90a4ae'); g.addColorStop(0.5, '#607d8b'); g.addColorStop(1, '#37474f');
     c.fillStyle = g; c.beginPath(); c.roundRect(40, 472, 560, 76, 10); c.fill();
     c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(48, 476, 544, 5);
-    c.fillStyle = '#263238'; c.font = '900 21px "Trebuchet MS",sans-serif';
-    c.fillText('N E O N   W O K', 320, 514);
-    c.fillStyle = 'rgba(255,207,92,0.9)'; c.font = '700 12px "Trebuchet MS",sans-serif';
-    c.fillText('EST. MIDNIGHT - LAST ORDER 2 AM', 320, 534);
     // ingredient crates on counter ends
     this.crate(c, 62, 428, ['#e2483d', '#f7c948', '#7fbf5a']);
     this.crate(c, 486, 428, ['#ff8c69', '#e9c46a', '#9bc53d']);
@@ -341,9 +336,15 @@ export class Scene {
       c.beginPath(); c.arc(ex, ey, 3.2 - ph * 1.8, 0, 7); c.fill();
     }
     c.globalAlpha = 1;
-    c.fillStyle = '#fff3d6'; c.font = '900 19px "Trebuchet MS",sans-serif'; c.textAlign = 'center';
+    for (let i = 0; i < 7; i++) { const a = this.t * 0.7 + i * 0.9;
+      c.globalAlpha = 0.16; c.fillStyle = '#e8f2f2';
+      c.beginPath(); c.arc(fx + Math.cos(a) * 86, fy - 6 + Math.sin(a) * 58, 17, 0, 7); c.fill(); }
+    c.globalAlpha = 1;
+    c.fillStyle = 'rgba(10,12,30,0.78)'; c.beginPath(); c.roundRect(fx - 62, fy + 62, 124, 30, 15); c.fill();
+    c.strokeStyle = 'rgba(255,207,92,0.7)'; c.lineWidth = 1.6; c.beginPath(); c.roundRect(fx - 62, fy + 62, 124, 30, 15); c.stroke();
+    c.fillStyle = '#fff3d6'; c.font = '900 17px "Trebuchet MS",sans-serif'; c.textAlign = 'center';
     c.shadowColor = '#ff6d00'; c.shadowBlur = 14;
-    c.fillText('WOK HEI', fx, fy + 82);
+    c.fillText('WOK HEI', fx, fy + 83);
     c.restore();
   }
   updateParticles(c, dt) {
