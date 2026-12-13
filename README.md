@@ -1,4 +1,4 @@
-# Neon Wok: Last Order - order is the weapon (82 cards, 24 relics, 15 floors, 18 customers, 4 modes)
+# Neon Wok: Last Order - order is the weapon (82 cards, 16 recipes, 18 guests, 24 relics)
 
 [![make.fun bounty](https://make.fun/badge/best-roguelike-deckbuilder-game-20261212-1600.svg)](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261212-1600)
 [![rank](https://make.fun/badge/best-roguelike-deckbuilder-game-20261212-1600/xiaorong24sm/makefun-neon-wok-last-order/rank.svg)](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261212-1600)
@@ -36,9 +36,9 @@ Entered in the make.fun bounty
   (Inspector, Rival, Queen of the Lantern Lane and King back to back).
 
 Keys: `1`-`7` play a card, `Enter` serve, `E` end turn, arrows switch guest,
-`D` deck, `H` help, `M` mute. Runs auto-save; one night takes about 20 minutes.
+`D` deck, `H` help, `M` mute, `Esc` menu. Runs auto-save; one night takes about 20 minutes.
 
-Every dotted word in the HUD (FEED, FIRE, WOK HEI, PATIENCE, intents...)
+Every keyword in the HUD (FEED, ENERGY, WOK HEI, PATIENCE, intents...)
 explains itself on hover or tap, and `H` opens the full glossary.
 
 ## Content

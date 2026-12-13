@@ -106,7 +106,7 @@ export function dishPreview(wok, heat, guest, run) {
     .sort((a, b) => b.bonus - a.bonus)[0] || null;
   const recipeBonus = recipe ? recipe.bonus * (run.relics.includes('secretsauce') ? 2 : 1) : 0;
   const value = Math.max(1, Math.round(base * chainMul * heatMul * tasteMul * boost) + recipeBonus);
-  return { value, base, links, chainMul, heatMul, heatName, tasteMul, flavors: [...flavors],
+  return { value, base, links, chainMul, heatMul, heatName, tasteMul, boost, flavors: [...flavors],
     recipe: recipe ? recipe.name : null, recipeBonus, notes,
     name: recipe ? recipe.name : autoDishName(cards, flavors) };
 }

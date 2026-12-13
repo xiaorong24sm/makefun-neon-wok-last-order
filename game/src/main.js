@@ -143,7 +143,7 @@ function flashBad() { // vignette flash: comfort-gated, never more than ~3/sec
 }
 
 // ---------- terminology layer ----------
-// Every dotted word in the HUD explains itself on hover / tap / focus.
+// Every keyword in the HUD explains itself on hover / tap / focus.
 // One dictionary feeds the tooltips and the Help glossary, so the two
 // can never drift apart. Numbers match engine.js exactly.
 const TERMS = {
@@ -242,8 +242,7 @@ function cardHTML(inst, cls = '', attrs = '', keyNum = 0) {
 function topbarHTML() {
   if (!run) return '';
   const shownRelics = run.relics.slice(0, 5);
-  const relics = (run.relics.length ? `<span class="reliclabel">${term('relics', 'RELICS')}</span>` : '')
-    + shownRelics.map(id => `<div class="relicchip" title="${esc(RELIC[id].name)}: ${esc(RELIC[id].text)}">${icon(RELIC[id].icon, 26)}</div>`).join('')
+  const relics = shownRelics.map(id => `<div class="relicchip" title="${esc(RELIC[id].name)}: ${esc(RELIC[id].text)}">${icon(RELIC[id].icon, 26)}</div>`).join('')
     + (run.relics.length > 5 ? `<div class="relicchip" title="${esc(run.relics.slice(5).map(id => RELIC[id].name).join(' - '))}" style="font-weight:900;font-size:13px">+${run.relics.length - 5}</div>` : '');
   return `<div id="topbar">
     <div id="logo">NEON <span>WOK</span></div>
@@ -251,12 +250,7 @@ function topbarHTML() {
     <div class="stat">&#9679; ${num('gold', run.gold)}<small>${term('gold', 'GOLD')}</small></div>
     <div class="stat">${num('deck', run.deck.length)}<small>${term('cards', 'CARDS')}</small></div>
     <div class="stat"><small>${(MODES[run.mode] || MODES.classic).name}${run.mode === 'endless' && run.endlessNight ? ' - NIGHT ' + (run.endlessNight + 1) : ''}${run.mode === 'bossrush' ? ' - BOSS ' + Math.min(4, run.bossIndex + 1) + ' / 4' : ''}</small>${run.mode === 'bossrush' ? '' : run.layer < 0 ? 'TONIGHT' : 'ACT ' + (run.layer < 5 ? 1 : run.layer < 10 ? 2 : 3) + ' - FLOOR ' + (run.layer + 1) + '/15'}</div>
-    <div id="relicbar">${relics}</div>
-    <button class="iconbtn" data-act="deck" title="View deck (D)"><span class="ic">&#9776;</span><span class="lb">DECK</span></button>
-    <button class="iconbtn" data-act="help" title="How to play (H)"><span class="ic">?</span><span class="lb">HELP</span></button>
-    <button class="iconbtn" data-act="comfort" title="Comfort: shake, flash, motion, volume"><span class="ic">&#9684;</span><span class="lb">COMFORT</span></button>
-    <button class="iconbtn" data-act="mute" title="Toggle sound (M)"><span class="ic">${muted ? '&#215;' : '&#9834;'}</span><span class="lb">${muted ? 'MUTED' : 'SOUND'}</span></button>
-    <button class="iconbtn" data-act="restart" title="Abandon run and restart"><span class="ic">&#8635;</span><span class="lb">RESTART</span></button>
+    <div id="relicbar" title="Relics">${run.relics.length ? '<span class="relicword">RELICS</span>' : ''}${relics}</div>
   </div>${toastMsg ? `<div class="toast panel">${esc(toastMsg)}</div>` : ''}`;
 }
 
@@ -330,7 +324,7 @@ function titleHTML() {
     </div>
     <p style="margin-top:22px;font-size:13.5px;font-weight:700;color:rgba(246,239,224,.8)">
       Mouse or keys <span class="kbd">1</span>-<span class="kbd">7</span> play cards,
-      <span class="kbd">Enter</span> serve, <span class="kbd">E</span> end turn. <span style="display:inline-block;background:rgba(20,16,40,.82);border:2px solid rgba(255,207,92,.65);border-radius:999px;padding:8px 22px;font-size:16px;letter-spacing:1px;color:#ffcf5c">82 CARDS - 24 RELICS - 15 FLOORS - 18 CUSTOMERS - 16 RECIPES - 4 MODES</span></p>
+      <span class="kbd">Enter</span> serve, <span class="kbd">E</span> end turn. <span style="display:inline-block;background:rgba(20,16,40,.82);border:2px solid rgba(255,207,92,.65);border-radius:999px;padding:8px 22px;font-size:16px;letter-spacing:1px;color:#ffcf5c">82 CARDS - 16 RECIPES - 18 GUESTS - 24 RELICS</span></p>
   </div></div>`;
 }
 const NODE_META = { battle: ['Battle', 'battle'], elite: ['Elite', 'elite'], shop: ['Shop', 'shop'],
@@ -345,18 +339,19 @@ function mapHTML() {
       const t = run.map[n.layer + 1].find(m => m.id === id), [tx, ty] = pos(t);
       const live = run.node === n.id || (run.layer === -1 && n.layer === 0);
       paths += `<path d="M${x} ${y} C ${x + 34} ${y}, ${tx - 34} ${ty}, ${tx} ${ty}" fill="none"
-        stroke="${live ? 'rgba(255,207,92,.95)' : 'rgba(255,233,176,.62)'}" stroke-width="${live ? 4.5 : 3}" stroke-dasharray="${live ? '0' : '6 7'}"/>`;
+        stroke="${live ? 'rgba(255,207,92,.98)' : 'rgba(255,233,176,.40)'}" stroke-width="${live ? 6 : 3.2}" stroke-linecap="round"/>`;
     }
   }
   const avail = availableNodes();
   for (const layer of run.map) for (const n of layer) {
     const [x, y] = pos(n), [label, ic] = NODE_META[n.type];
     const cls = ['mapnode', n.type === 'boss' ? 'boss' : '', avail.includes(n.id) ? 'avail' : '',
-      n.layer < run.layer ? 'done' : (n.layer === run.layer && run.node !== n.id) ? 'passed' : '',
+      n.layer < run.layer ? 'done' : (n.layer === run.layer && run.node !== n.id) ? 'passed' : 'future',
       run.node === n.id ? 'here' : ''].join(' ');
+    const showLabel = avail.includes(n.id) || run.node === n.id || n.type === 'boss';
     const NC={battle:'#8a3b2e',elite:'#8a6d1f',shop:'#1f6f66',rest:'#3d4a8a',event:'#6b4f8a',boss:'#8a1f2d'};
     nodes += `<div class="${cls}" style="left:${x}px;top:${y}px;background:radial-gradient(circle at 35% 28%, ${NC[n.type]}cc, #241f47 78%)" ${avail.includes(n.id) ? `data-node="${n.id}"` : ''}
-      title="${label}">${icon(ic, n.type === 'boss' ? 68 : 48, false)}<small>${n.type === 'boss' ? 'KING OF THE NIGHT MARKET' : label}</small></div>`;
+      title="${label}">${icon(ic, n.type === 'boss' ? 60 : 42, false)}${showLabel ? `<small>${n.type === 'boss' ? 'KING - FINAL ROOM' : run.node === n.id ? 'YOU - ' + label : label}</small>` : ''}</div>`;
   }
   const acts = [[2, 'ACT I - LANTERN LANE'], [7, 'ACT II - SMOKE ALLEY'], [12, 'ACT III - THE LAST STRETCH']]
     .map(([l, t]) => `<div class="actlabel" style="left:${60 + l * (W - 120) / 14}px;top:38px">${t}</div>`).join('');
@@ -375,20 +370,19 @@ function guestHTML(g, i, count = 1) {
   const meta = GUEST[g.id];
   const pct = Math.min(100, 100 * g.fed / g.app);
   const intent = INTENT_TEXT[g.intent];
-  const tastes = `<span class="like">${term('loves', 'Loves')} ${g.likes.join(' + ') || 'anything'}</span>` +
-    (g.hates.length ? ` - <span class="hate">${term('hates', 'Hates')} ${g.hiddenHates ? '???' : g.hates.join(' + ')}</span>` : '');
+  const tastes = `<span class="like">${term('loves', 'Loves')} ${g.likes.join('+') || 'anything'}</span>` +
+    (g.hates.length ? ` - <span class="hate">${term('hates', 'Hates')} ${g.hiddenHates ? '???' : g.hates.join('+')}</span>` : '') +
+      ` <span style="color:#ff9a8a">- -${g.dmg} REP</span>`;
   const mood = g.gone ? 'calm' : pct >= 75 ? 'happy' : g.pat <= 4 ? 'angry' : pct < 35 ? 'hungry' : 'calm';
   const royal = g.id === 'king' || g.id === 'queen';
-  const gw = count >= 3 ? 232 : 276;
-  const art = count >= 3 ? 116 : royal ? 174 : 148;
+  const gw = count >= 4 ? 192 : count >= 3 ? 232 : 276;
+  const art = count >= 4 ? 104 : count >= 3 ? 112 : royal ? 158 : 140;
   return `<div class="guest ${i === target ? 'target' : ''} ${g.gone ? 'gone' : ''}" data-guest="${i}" style="width:${gw}px">
     ${i === target && !g.gone ? '<div class="targetflag">&#9660; TARGET</div>' : ''}
     <div class="intent"><b>${term({ tip: 'generous', heckle: 'heckling' }[g.intent] || g.intent, intent[0])}</b><span class="sub">${intent[1]}</span><span class="patpill ${g.pat <= 4 ? 'low' : ''}">${g.pat <= 4 ? '! ' : ''}${term('patience', 'PATIENCE')} ${Math.max(0, g.pat)}</span></div>
     <div class="gcard">${guestArt({ ...meta, id: g.id }, art, mood)}
       <h4>${esc(g.name)}</h4><div class="title">${esc(g.course || g.title)}</div>
-      <div class="bowlbar"><i data-bar="app${i}" data-val="${pct.toFixed(1)}" style="width:${pct}%"></i><span>${term('appetite', 'APPETITE')} ${num('app' + i, g.fed)} / ${g.app}</span></div>
-      <div class="patrow"><span style="color:#8fe3d8">${term('intent', 'Intent')} fires at turn end</span>
-      <span style="color:#ff9a8a">-${g.dmg} ${term('rep', 'REP')} if walks</span></div>
+      <div class="bowlbar"><i data-bar="app${i}" data-val="${pct.toFixed(1)}" style="width:${pct}%"></i><span>FED ${num('app' + i, g.fed)}/${g.app} - LEFT ${Math.max(0, g.app - g.fed)}</span></div>
       <div class="tastes">${tastes}</div>
     </div></div>`;
 }
@@ -405,7 +399,7 @@ function battleHTML() {
     const inst = b.wok[i];
     if (!inst) return `<div class="slot">${slotLabels[i]}<br><span style="opacity:.65">empty</span></div>`;
     const c = cardOf(inst);
-    return `<div class="slot filled" data-wok="${i}" title="Click to take it back">${icon(c.icon, 50)}
+    return `<div class="slot filled" data-wok="${i}" title="Click to take it back">${icon(c.icon, 42)}
       <div class="sname">${esc(c.name)}</div><div class="sfeed">${term('feed', 'FEED')} ${feedOf(inst, run)}</div></div>`;
   }).join('');
   const heatCols = ['#42a5f5', '#42a5f5', '#ffb300', '#fb8c00', '#ff6d00', '#ff3d00', '#d50000', '#4a148c', '#212121'];
@@ -422,31 +416,31 @@ function battleHTML() {
   const tut = tutorialHTML();
   const chainN = preview ? Math.round((preview.chainMul - 1) / 0.25) : 0;
   const remain = tgt ? Math.max(0, tgt.app - tgt.fed) : 0;
-  const chainStrip = `<div id="chainstrip"><span>${term('chain', 'FLAVOUR CHAIN')}</span>${[0,1,2].map(i =>
-    `<span class="pep ${preview && i < preview.links ? 'on' : ''}">${icon('chili', 22)}</span>`).join('')}
-    <span class="chainval">x${preview ? preview.chainMul.toFixed(2) : '1.00'}</span>
-</div>`;
+  const roles = ['base', 'main', 'finish'];
+  const orderStrip = `<div id="orderstrip">${roles.map((r, i) =>
+    `<span class="ostep ${b.wok[i] && cardOf(b.wok[i]).role === r ? 'on' : ''}">${i + 1} ${r.toUpperCase()}</span>${i < 2 ? '<span class="oarrow">&#8594;</span>' : ''}`).join('')}
+    <span class="chainval">CHAIN x${preview ? preview.chainMul.toFixed(2) : '1.00'}</span></div>`;
   return `<div class="screen">
     ${tut}
     <div id="guests">${b.guests.map((g, i) => guestHTML(g, i, b.guests.length)).join('')}</div>
     <div id="wokui" class="${b.guests.length >= 3 ? 'compact' : b.guests.length === 2 ? 'duo' : ''}${tut ? ' tut' : ''}">
-      ${chainStrip}
+      ${orderStrip}
       <div id="slots">${slots}</div>
       <div id="heatwrap"><div id="heatbar">${heatbar}</div>
-        <div id="heatzones"><span>${term('gentle', 'GENTLE')}</span><span>${term('fierce', 'FIERCE x1.25')}</span><span>${term('wokhei', 'WOK HEI x1.55')}</span><span>${term('burnt', 'BURNT')} &#9619;</span></div>
         <div id="heatlabel">${term('heat', 'HEAT')} ${num('heat', b.heat)} - ${heatName}</div></div>
-      ${preview ? `<div id="dishpreview">${esc(preview.name)}${preview.recipe ? ' - ' + term('recipe', 'SECRET RECIPE') + '!' : ''}
+      ${preview ? `<div id="dishpreview">${esc(preview.name)}${preview.recipe ? ' - SECRET RECIPE!' : ''}
+        <span id="equation">${preview.base} x ${preview.chainMul.toFixed(2)} CHAIN x ${preview.heatMul.toFixed(2)} HEAT = <b>${Math.round(preview.base * preview.chainMul * preview.heatMul)}</b>${(preview.tasteMul !== 1 || preview.boost !== 1 || preview.recipeBonus) ? `<br>${Math.round(preview.base * preview.chainMul * preview.heatMul)}${preview.tasteMul !== 1 ? ` x ${preview.tasteMul.toFixed(2)} TASTE` : ''}${preview.boost !== 1 ? ` x ${preview.boost.toFixed(2)} SPICE` : ''}${preview.recipeBonus ? ` + ${preview.recipeBonus} RECIPE` : ''} = <b>${preview.value}</b>` : ''}</span>
         <span id="versus"><span class="remain">${term('appetite', 'APPETITE LEFT')} <b>${num('remain', remain)}</b></span><span class="vs">VS</span>
         <span class="serveval">${term('serve', 'SERVE')} <b>${num('serve', preview.value)}</b></span><span class="verdict ${preview.value >= remain ? 'full' : 'need'}">${preview.value >= remain ? 'FULL! ' + term(preview.value - remain >= (run.relics.includes('stampcard') ? 6 : 8) ? 'perfect' : 'overfeed', (preview.value - remain >= (run.relics.includes('stampcard') ? 6 : 8) ? 'PERFECT +' : 'OVERFEED x') + (preview.value - remain >= (run.relics.includes('stampcard') ? 6 : 8) ? (preview.value - remain) : (preview.value / Math.max(1, remain)).toFixed(2))) : 'NEED ' + (remain - preview.value) + ' MORE'}</span></span>
-        ${preview.notes.length ? `<span class="warn">${esc(preview.notes.join(' - '))}</span>` : ''}</div>`
+</div>`
         : `<div id="dishpreview">Play cards into the wok in order: <span style="color:#ffcf5c;font-size:16px">BASE - MAIN - FINISH</span>. Click a guest to target them.</div>`}
       <br><button class="btn red" id="servebtn" data-act="serve" ${b.wok.length ? '' : 'disabled'}>
         ${b.wok.length ? 'SERVE THE DISH' : 'ADD CARDS, THEN SERVE'}</button>
     </div>
-    <div id="energy"><div><b>${num('energy', b.energy)}</b><small>${term('fire', 'FIRE')} / ${b.maxEnergy}</small></div></div>
+    <div id="energy"><div><b>${num('energy', b.energy)}</b><small>ENERGY / ${b.maxEnergy}</small></div></div>
     <div class="pile" id="drawpile" data-act="deck"><div><b>${b.draw.length}</b><small>${term('deck', 'DECK')}</small></div></div>
     <div class="pile" id="discardpile"><div><b>${b.discard.length}</b><small>${term('washed', 'WASHED')}</small></div></div>
-    <div id="hand" style="transform:translateX(-50%) scale(${Math.min(1, 5.15 / Math.max(1, b.hand.length)).toFixed(3)})">${hand}</div>
+    <div id="hand" style="transform:translateX(-50%) scale(${Math.min(1, 5.3 / Math.max(1, b.hand.length)).toFixed(3)})">${hand}</div>
     <button class="btn ${b.wok.length ? 'ghost' : 'teal'}" id="endturn" data-act="endturn">END TURN &#9654;</button>
   </div>`;
 }
@@ -459,18 +453,18 @@ function tutorialHTML() {
     ['STEP 3 - Click a guest to target them, then SERVE. Match their loved tastes, avoid their hates.', 'Fill the appetite bowl before patience runs out.'],
     ['That is the whole job, chef. Now survive the lane: 15 rooms, one King.', 'Good luck - the lanterns are lit.'],
   ][step];
-  return `<div id="tutorial" class="panel">${lines[0]}<small>${lines[1]} Dotted words explain themselves - hover or tap one.</small></div>`;
+  return `<div id="tutorial" class="panel">${lines[0]}<small>${lines[1]} Hover or tap a keyword to explain it.</small></div>`;
 }
 function rewardHTML() {
   const p = pending;
   return `<div class="screen"><div class="centercol">
     <h2 class="screentitle">${p.elite ? 'ELITE FED!' : 'GUESTS FED!'}</h2>
-    <p class="screensub">The stall glows. Choose one card for your deck${p.relic ? ', and take the relic they left behind' : ''} - or skip for 25 gold.</p>
+    <p class="screensub">Take <b style="color:#8fe3a8">1 CARD${p.relic ? ' + RELIC FREE' : ''}</b> &nbsp;VS&nbsp; skip everything for <b style="color:#ffcf5c">25 GOLD</b></p>
     <div class="choiceRow">${p.choices.map(id => cardHTML(id, '', `data-reward="${id}"`)).join('')}
       ${p.relic ? `<div class="reliccard panel" data-relic="${p.relic}">${icon(RELIC[p.relic].icon, 96)}
-        <h4>${esc(RELIC[p.relic].name)}</h4><p>${esc(RELIC[p.relic].text)}</p><div class="price">RELIC - FREE</div></div>` : ''}
+        <h4>${esc(RELIC[p.relic].name)}</h4><p>${esc(RELIC[p.relic].text)}</p><div class="price">FREE WITH A CARD</div></div>` : ''}
     </div>
-    ${p.takenCard || p.takenRelic ? '' : '<button class="btn ghost" data-act="skipreward" style="margin-top:26px">SKIP - TAKE 25 GOLD</button>'}
+    ${p.takenCard || p.takenRelic ? '' : '<button class="btn ghost" data-act="skipreward" style="margin-top:26px">SKIP ALL - TAKE 25 GOLD</button>'}
   </div></div>`;
 }
 function shopHTML() {
@@ -581,6 +575,15 @@ function comfortOverlay() {
     <p style="font-size:13px;color:#cfc4a8;margin-top:12px">Settings save on this device and never change the rules, balance or timing.</p>
   </div>`));
 }
+function menuOverlay() {
+  showOverlay(overlayHTML('MENU', `<div style="display:flex;flex-direction:column;gap:12px;margin-top:18px;min-width:340px">
+    <button class="btn ghost" data-act="deck">DECK (D)</button>
+    <button class="btn ghost" data-act="help">HOW TO PLAY (H)</button>
+    <button class="btn ghost" data-act="comfort">COMFORT</button>
+    <button class="btn ghost" data-act="mute">${muted ? 'UNMUTE' : 'MUTE'} (M)</button>
+    <button class="btn red" data-act="restart">ABANDON RUN - RESTART</button>
+    <p style="text-align:center;font-size:13px;color:#cfc4a8">Esc closes this menu.</p></div>`));
+}
 function helpOverlay() {
   showOverlay(overlayHTML('HOW TO PLAY', `<div style="font-size:16px;line-height:1.6;max-width:820px;margin-top:14px">
     <p><b style="color:#ffcf5c">Goal.</b> Cross 15 rooms of the night market and feed the King of the Night Market
@@ -601,11 +604,11 @@ function helpOverlay() {
     fierce-heat speed, slow-braise patience, spicy chains, sweet reputation.</p>
     <p style="margin-top:10px"><b style="color:#ffcf5c">Keys.</b> 1-7 play a card, Enter serve, E end turn,
     arrows switch guest, D deck, H help, M mute. Your run auto-saves.</p>
-    <p style="margin-top:14px"><b style="color:#ffcf5c">Glossary.</b> Dotted words anywhere in the game
+    <p style="margin-top:14px"><b style="color:#ffcf5c">Glossary.</b> Keywords anywhere in the game
     explain themselves on hover or tap. The full list:</p>
     <div class="glossgrid">${Object.entries(TERMS).map(([k, v]) =>
       `<div class="gloss"><b><span class="term" data-term="${k}" tabindex="0">${esc(v[0])}</span></b> - ${esc(v[1])}</div>`).join('')}</div>
-    <p style="margin-top:14px"><b style="color:#ffcf5c">Comfort.</b> The &#9684; button sets screen shake,
+    <p style="margin-top:14px"><b style="color:#ffcf5c">Comfort.</b> Press Esc for the menu - it sets screen shake,
     flashes, motion (full / reduced / off) and volume. Reduced motion is honoured from your system on first visit.</p></div>`));
 }
 function deckOverlay(pickMode = null) {
@@ -904,9 +907,9 @@ function act(a) {
   else if (a === 'help') helpOverlay();
   else if (a === 'deck') { if (run) deckOverlay(); }
   else if (a === 'closeoverlay') closeOverlay();
-  else if (a === 'mute') { muted = !muted; audio.setMuted(muted); render(); }
+  else if (a === 'mute') { muted = !muted; audio.setMuted(muted); render(); if ($('#overlay')) menuOverlay(); }
   else if (a === 'comfort') comfortOverlay();
-  else if (a === 'restart') { if (confirm('Abandon this night and start over?'))
+  else if (a === 'restart') { closeOverlay(); if (confirm('Abandon this night and start over?'))
     startRun(run && run.mode === 'daily' ? dailySeed() : (Date.now() % 2147483647) || 1, run ? run.mode : 'classic'); }
   else if (a === 'serve') {
     if (!battle || !battle.wok.length || resolving || debounced('serve', 300)) return;
@@ -942,7 +945,12 @@ function act(a) {
   else if (a === 'restremove') { if (run.deck.length <= 5) toast('A deck needs at least 5 cards'); else deckOverlay('remove'); }
 }
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { hideTip(); closeOverlay(); return; }
+  if (e.key === 'Escape') {
+    hideTip();
+    if ($('#overlay')) closeOverlay();
+    else if (run && screen !== 'title') menuOverlay();
+    return;
+  }
   if (e.repeat) return; // holding a key is one press, not a stream of turns/serves
   if ($('#overlay')) return;
   const ae = document.activeElement;
@@ -1000,8 +1008,23 @@ function stageShot(kind) {
     pending = { choices: ['emperor', 'laksa', 'durian'], relic: 'chalkmenu', elite: true };
     screen = 'reward'; render();
   } else if (kind === 'over') {
-    run.layer = 14; run.won = true; run.over = true; screen = 'over'; render();
-    for (let i = 0; i < 4; i++) scene.burst(260 + i * 250, 200, 30, ['#ffcf5c', '#ff4d6d', '#2ec4b6'][i % 3], 240, 1.2, 5, 160);
+    // Boss Rush lineup: Inspector, Rival, Queen, King in one frame.
+    run.mode = 'bossrush'; run.bossIndex = 3; run.layer = 14; run.node = '14-0'; run.tutorialDone = true;
+    battle = startBattle(run, 'boss', rng);
+    const king = battle.guests[0];
+    const mk = (id, app, fed, pat, intent) => ({ ...king, id, name: GUEST[id].name, title: GUEST[id].title,
+      app, fed, pat, intent, likes: [...GUEST[id].likes], hates: [...GUEST[id].hates],
+      hiddenHates: id === 'inspector', dmg: GUEST[id].dmg + 2, course: null, phase: 0, gone: false });
+    battle.guests = [mk('inspector', 92, 30, 14, 'picky'), mk('rival', 96, 44, 12, 'heckle'),
+      mk('queen', 104, 58, 13, 'tip'),
+      { ...king, phase: 1, course: 'Course II - The Main Event', likes: ['spicy', 'umami'],
+        hates: ['fresh'], app: 128, fed: 20, pat: 11, intent: 'picky' }];
+    battle.hand = ['scallion', 'rice', 'egg', 'noodle', 'mango'];
+    battle.wok = ['chilioil', 'crayfish', 'peanut'];
+    battle.draw = run.deck.slice(0, 9); battle.discard = run.deck.slice(0, 7);
+    battle.energy = 2; battle.heat = 5; target = 3; screen = 'battle';
+    render();
+    scene.steam(352, 350, 16); scene.burst(352, 392, 26, '#ffb84d', 210, 0.8, 4, 200);
   } else { screen = 'title'; render(); }
   syncRng(run, rng);
 }

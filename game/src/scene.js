@@ -163,8 +163,18 @@ export class Scene {
     c.fillStyle = '#232850';
     const roofs = [[0,190,180],[150,150,150],[290,205,190],[460,140,160],[600,185,210],[790,145,170],[940,200,180],[1100,160,190]];
     for (const [x, y, w] of roofs) { c.fillRect(x, y, w, 400); c.beginPath(); c.moveTo(x - 8, y); c.lineTo(x + w / 2, y - 34); c.lineTo(x + w + 8, y); c.fill(); }
-    c.fillStyle = 'rgba(255,196,96,0.55)';
-    for (let i = 0; i < 22; i++) { const x = (i * 173) % 1260 + 8, y = 190 + (i * 67) % 210; if ((i * 7) % 3) c.fillRect(x, y, 6, 9); }
+    c.strokeStyle = 'rgba(140,150,210,0.20)'; c.lineWidth = 2;
+    for (const [x, y, w] of roofs) for (let i = 1; i < 4; i++) {
+      c.beginPath(); c.moveTo(x + w / 2 - (w / 2 + 8) * i / 4, y - 34 + 34 * i / 4);
+      c.lineTo(x + w / 2 + (w / 2 + 8) * i / 4, y - 34 + 34 * i / 4); c.stroke();
+    }
+    for (let i = 0; i < 30; i++) {
+      const x = (i * 173) % 1240 + 14, y = 196 + (i * 67) % 200;
+      if ((i * 7) % 3 === 0) continue;
+      c.fillStyle = i % 4 === 0 ? 'rgba(150,220,220,0.5)' : 'rgba(255,196,96,0.62)';
+      c.fillRect(x, y, 7, 10);
+      c.fillStyle = 'rgba(10,10,28,0.55)'; c.fillRect(x + 3, y, 1.6, 10);
+    }
   }
   street(c, W, H) {
     const g = c.createLinearGradient(0, 470, 0, H);
@@ -179,8 +189,18 @@ export class Scene {
       for (let i = 0; i < 9; i++) { const w = 26 - i * 2 + Math.sin(this.t * 2 + i + x) * 4;
         c.fillRect(x - w / 2 + Math.sin(i * 2.4 + x) * 7, 486 + i * 24, w, 13); }
     }
-    c.strokeStyle = 'rgba(255,255,255,0.05)'; c.lineWidth = 2;
-    for (let i = 0; i < 7; i++) { c.beginPath(); c.moveTo(0, 492 + i * 34); c.lineTo(W, 486 + i * 36); c.stroke(); }
+    // wet cobblestones: offset rows of worn ellipses catching lane light
+    for (let row = 0; row < 6; row++) {
+      const y = 500 + row * 38, rw = 46 + row * 9;
+      for (let i = 0; i < 22; i++) {
+        const x = i * rw + (row % 2) * rw / 2 - 20;
+        c.fillStyle = `rgba(${86 + ((i * 13 + row * 7) % 26)},${72 + ((i * 7) % 18)},${104 + ((i * 11) % 24)},0.34)`;
+        c.beginPath(); c.ellipse(x, y, rw * 0.46, 13 + row * 2.2, 0, 0, 7); c.fill();
+        c.strokeStyle = 'rgba(10,8,24,0.35)'; c.lineWidth = 1.6; c.stroke();
+        c.fillStyle = 'rgba(255,220,170,0.10)';
+        c.beginPath(); c.ellipse(x - rw * 0.14, y - 4, rw * 0.2, 4.5, -0.2, 0, 7); c.fill();
+      }
+    }
   }
   signs(c) {
     // Background signage stays dim and at the edges so UI subjects own the frame.
@@ -382,7 +402,7 @@ export class Scene {
     c.fillStyle = cg2; c.beginPath(); c.roundRect(-40, -118, 80, 122, 26); c.fill();
     c.fillStyle = '#f6efe0'; c.beginPath(); c.roundRect(-30, -102, 60, 104, 12); c.fill();
     c.fillStyle = '#d93a2b'; c.fillRect(-30, -102, 60, 10);
-    c.fillStyle = '#8a6d4b'; c.font = '900 13px "Trebuchet MS",sans-serif'; c.textAlign = 'center';
+    c.fillStyle = '#8a6d4b'; c.font = '900 11.5px "Trebuchet MS",sans-serif'; c.textAlign = 'center';
     c.fillText('CHEF', 0, -62);
     // apron pocket, strap, neckerchief, sleeve cuffs
     c.strokeStyle = 'rgba(138,109,75,0.65)'; c.lineWidth = 2.4;
@@ -519,10 +539,9 @@ export class Scene {
     // Golden plating trajectory from wok to guest: the serve decision made visible.
     c.save();
     const x0 = 640, y0 = 330, x1 = 1010, y1 = 300, cx = 825, cy = 150;
-    c.strokeStyle = 'rgba(255,207,92,0.95)'; c.lineWidth = 5; c.setLineDash([1, 16]);
-    c.lineCap = 'round'; c.shadowColor = '#ffb84d'; c.shadowBlur = 12;
+    c.strokeStyle = 'rgba(255,207,92,0.42)'; c.lineWidth = 3.5;
+    c.lineCap = 'round'; c.shadowColor = '#ffb84d'; c.shadowBlur = 10;
     c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(cx, cy, x1, y1); c.stroke();
-    c.setLineDash([]);
     for (let i = 0; i < 5; i++) {
       const t = ((this.t * 0.16 + i / 5) % 1);
       const x = (1-t)*(1-t)*x0 + 2*(1-t)*t*cx + t*t*x1;
@@ -533,12 +552,20 @@ export class Scene {
       c.fillStyle = '#ffcf5c'; c.beginPath(); c.arc(x, y, 5.5, 0, 7); c.fill();
     }
     // Big wok-hei flame heart at the arc apex
-    const fx = 825, fy = 258 + Math.sin(this.t * 3) * 5, fh = 96 + this.heat * 8;
-    const cols = ['#ff6d00', '#ffb300', '#ffe082'];
-    for (let layer = 0; layer < 3; layer++) {
-      const w = 52 - layer * 14, h = fh * (1.25 - layer * 0.3);
+    const fx = 825, fy = 266 + Math.sin(this.t * 3) * 5, fh = 78 + this.heat * 7;
+    const cols = ['#e65100', '#ff9100', '#ffd54f', '#fff8e1'];
+    for (const side of [-1, 1]) { // side tongues break the single-triangle silhouette
+      const tw = 20, th = fh * (0.62 + 0.14 * Math.abs(Math.sin(this.t * 7 + side * 2)));
+      c.fillStyle = '#ff6d00'; c.globalAlpha = 0.75;
+      c.beginPath(); c.moveTo(fx + side * 30 - tw, fy + 46);
+      c.bezierCurveTo(fx + side * 44, fy + 46 - th * 0.5, fx + side * 38, fy + 46 - th * 0.8, fx + side * (34 + Math.sin(this.t * 8 + side) * 5), fy + 46 - th);
+      c.bezierCurveTo(fx + side * 22, fy + 46 - th * 0.55, fx + side * 30 + tw, fy + 46 - th * 0.3, fx + side * 30 + tw, fy + 46);
+      c.fill(); c.globalAlpha = 1;
+    }
+    for (let layer = 0; layer < 4; layer++) {
+      const w = 46 - layer * 11, h = fh * (1.18 - layer * 0.24);
       const wob = Math.sin(this.t * 9 + layer * 2) * 7;
-      c.fillStyle = cols[layer]; c.globalAlpha = 0.92 - layer * 0.14;
+      c.fillStyle = cols[layer]; c.globalAlpha = 0.92 - layer * 0.10;
       c.beginPath(); c.moveTo(fx - w, fy + 46);
       c.bezierCurveTo(fx - w * 1.15, fy + 46 - h * 0.4, fx - w * 0.25, fy + 46 - h * 0.62, fx + wob, fy + 46 - h);
       c.bezierCurveTo(fx + w * 0.55, fy + 46 - h * 0.66, fx + w * 1.05, fy + 46 - h * 0.34, fx + w, fy + 46);
@@ -588,16 +615,69 @@ export class Scene {
     c.restore();
   }
   backStalls(c) {
-    c.save(); c.globalAlpha = this.mode === 'battle' ? 0.62 : 0.78;
-    for (const [x, w, col] of [[620, 150, '#7a2a3a'], [800, 170, '#1f5f5a'], [1000, 160, '#6b4a1f'], [1180, 140, '#5a2a4a']]) {
+    // Textured mid-lane shopfronts: striped awnings, lit counters with
+    // jars, hanging lanterns and vendor silhouettes - no flat blocks.
+    c.save(); c.globalAlpha = this.mode === 'battle' ? 0.66 : 0.82;
+    const stalls = [[620, 150, '#a83a4a', '#f3e5c3'], [800, 170, '#1f7a6e', '#ffe9b0'],
+      [1000, 160, '#8a5a1f', '#ffd9d2'], [1180, 140, '#6b3a6e', '#d8efc0']];
+    stalls.forEach(([x, w, col, stripe], si) => {
       this.shadow(c, x + w / 2, 716, w / 2 + 8, 12, 0.3);
-      c.fillStyle = 'rgba(30,24,56,0.9)'; c.fillRect(x, 560, w, 160);
-      c.fillStyle = col;
-      c.beginPath(); c.moveTo(x - 12, 562); c.lineTo(x + w / 2, 516); c.lineTo(x + w + 12, 562); c.closePath(); c.fill();
-      c.fillStyle = 'rgba(255,196,96,0.78)'; c.fillRect(x + 18, 592, w - 36, 54);
-      c.fillStyle = 'rgba(10,10,28,0.65)';
-      for (let i = 0; i < 4; i++) c.fillRect(x + 26 + i * (w - 52) / 3, 592, 5, 54);
-    }
+      const wall = c.createLinearGradient(0, 548, 0, 720);
+      wall.addColorStop(0, '#332a52'); wall.addColorStop(1, '#1c1838');
+      c.fillStyle = wall; c.fillRect(x, 548, w, 172);
+      // warm interior with shelf rows of jars
+      const glowIn = c.createLinearGradient(0, 584, 0, 656);
+      glowIn.addColorStop(0, 'rgba(255,205,120,0.92)'); glowIn.addColorStop(1, 'rgba(214,120,60,0.85)');
+      c.fillStyle = glowIn; c.fillRect(x + 14, 584, w - 28, 72);
+      c.fillStyle = 'rgba(90,50,24,0.85)';
+      c.fillRect(x + 14, 606, w - 28, 4); c.fillRect(x + 14, 630, w - 28, 4);
+      const jarCols = ['#d93a2b', '#f4b942', '#58b368', '#e4572e', '#2e7f9e', '#f3e5c3'];
+      for (let r = 0; r < 2; r++) for (let i = 0; i < 6; i++) {
+        c.fillStyle = jarCols[(i + r * 3 + si) % jarCols.length];
+        const jx = x + 22 + i * (w - 48) / 5;
+        c.beginPath(); c.roundRect(jx, 590 + r * 24, 11, 15, 3); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(jx + 2, 592 + r * 24, 3, 9);
+      }
+      // vendor silhouette behind the counter
+      c.fillStyle = 'rgba(24,18,40,0.88)';
+      const vx = x + w * (0.32 + si * 0.11);
+      c.beginPath(); c.arc(vx, 622, 11, 0, 7); c.fill();
+      c.beginPath(); c.roundRect(vx - 15, 632, 30, 28, 9); c.fill();
+      // counter with wood planks + front sign board
+      c.fillStyle = '#5d4030'; c.fillRect(x + 8, 656, w - 16, 12);
+      c.strokeStyle = 'rgba(30,18,10,0.6)'; c.lineWidth = 2;
+      for (let i = 1; i < 5; i++) { c.beginPath(); c.moveTo(x + 8 + i * (w - 16) / 5, 656); c.lineTo(x + 8 + i * (w - 16) / 5, 668); c.stroke(); }
+      c.fillStyle = 'rgba(20,16,40,0.9)'; c.beginPath(); c.roundRect(x + w / 2 - 46, 674, 92, 22, 5); c.fill();
+      c.strokeStyle = 'rgba(255,207,92,0.55)'; c.lineWidth = 1.6;
+      c.beginPath(); c.roundRect(x + w / 2 - 46, 674, 92, 22, 5); c.stroke();
+      c.fillStyle = 'rgba(255,233,176,0.95)';
+      c.font = '900 11.5px "Trebuchet MS",sans-serif'; c.textAlign = 'center';
+      c.fillText(['NOODLES', 'TEA', 'SKEWERS', 'DUMPLINGS'][si], x + w / 2, 690);
+      // striped awning with scalloped edge
+      for (let i = 0; i < 7; i++) {
+        c.fillStyle = i % 2 ? col : stripe;
+        const ax = x - 10 + i * (w + 20) / 7;
+        c.beginPath(); c.moveTo(ax, 548); c.lineTo(ax + (w + 20) / 7, 548);
+        c.lineTo(ax + (w + 20) / 7 - 4, 578); c.lineTo(ax + 4, 578); c.closePath(); c.fill();
+        c.beginPath(); c.arc(ax + (w + 20) / 14, 578, (w + 20) / 14, 0, Math.PI); c.fill();
+      }
+      const awnShade = c.createLinearGradient(0, 548, 0, 586);
+      awnShade.addColorStop(0, 'rgba(255,255,255,0.16)'); awnShade.addColorStop(1, 'rgba(20,8,16,0.34)');
+      c.fillStyle = awnShade; c.fillRect(x - 10, 548, w + 20, 38);
+      // roof cap + hanging lantern
+      c.fillStyle = '#241d42';
+      c.beginPath(); c.moveTo(x - 14, 550); c.lineTo(x + w / 2, 518); c.lineTo(x + w + 14, 550); c.closePath(); c.fill();
+      const lx = x + w - 22, ly = 596 + Math.sin(this.t * 1.7 + si * 2) * 2;
+      c.strokeStyle = 'rgba(20,16,30,0.85)'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(lx, 580); c.lineTo(lx, ly - 14); c.stroke();
+      const lg = c.createRadialGradient(lx, ly, 2, lx, ly, 26);
+      lg.addColorStop(0, 'rgba(255,150,80,0.42)'); lg.addColorStop(1, 'rgba(255,100,60,0)');
+      c.fillStyle = lg; c.beginPath(); c.arc(lx, ly, 26, 0, 7); c.fill();
+      c.fillStyle = '#d93a2b'; c.beginPath(); c.ellipse(lx, ly, 11, 14, 0, 0, 7); c.fill();
+      c.strokeStyle = 'rgba(120,20,16,0.65)'; c.lineWidth = 1.2;
+      for (const dx of [-6, 0, 6]) { c.beginPath(); c.ellipse(lx + dx * 0.35, ly, Math.max(2, 11 - Math.abs(dx)), 14, 0, 0, 7); c.stroke(); }
+      c.fillStyle = '#f7c948'; c.fillRect(lx - 5, ly - 17, 10, 4); c.fillRect(lx - 5, ly + 13, 10, 4);
+    });
     c.restore();
   }
   foreground(c) {
