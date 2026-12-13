@@ -1,4 +1,5 @@
-// Neon Wok: Last Order - all content data. 64 cards, 15 guests, 18 relics, 10 events, 12 recipes.
+// Neon Wok: Last Order - all content data. 82 cards, 18 guests, 24 relics, 12 events, 16 recipes.
+// Modes: Classic 15-floor run, Daily Stall (date seed), Endless Night, Boss Rush.
 // Card tuple: [id, name, kind, rarity, cost, feed, flavors, role, icon, color, text, fx]
 // kind: ing=ingredient tech=technique sig=signature | rarity: c/u/r (common/rare/legendary)
 // role: base (oil/aromatics first) main (protein/staple) finish (garnish/sauce last) tech
@@ -42,7 +43,15 @@ C(['wagyu','Wagyu Skewers','ing','r',2,15,'umami','main','meat','#b03050','Marbl
 C(['truffle','Truffle Fried Rice','ing','r',2,14,'umami','main','rice','#8a7a5c','Earthy perfume over gold rice.']),
 C(['lobster','Ginger Lobster','ing','r',2,16,'umami fresh','main','shrimp','#e4572e','The whole stall turns to look.']),
 C(['birdnest','Bird Nest Soup','ing','u',1,11,'sweet fresh','finish','bowl','#f2e3c9','Delicate, restorative. Restore 2 Rep.',{rep:2}]),
-// ---- techniques (16) ----
+C(['durian','Durian','ing','u',2,13,'sweet','finish','fruit','#c9b458','King of fruit. The lane holds its breath.']),
+C(['wonton','Pork Wontons','ing','c',1,8,'umami','main','bun','#f0dcb4','Silk purses in clear broth.']),
+C(['scallop','Seared Scallops','ing','u',1,10,'fresh umami','main','clam','#f2d8c9','Golden crust, pearly centre.']),
+C(['bamboo','Pickled Bamboo','ing','c',1,6,'fresh sour','main','greens','#b8c98a','Funky crunch, market perfume.']),
+C(['yam','Taro and Yam','ing','c',1,7,'sweet','main','potato','#c9a8c9','Purple, earthy, comforting.']),
+C(['perilla','Perilla Leaves','ing','c',0,3,'fresh','finish','greens','#3f8f5f','Herbal sparkle. Fresh dishes +25%.',{freshBoost:.25}]),
+C(['tamarind','Tamarind Paste','ing','c',0,4,'sour','finish','fruit','#8a5a2e','Dark candy tang. Sour dishes +25%.',{sourBoost:.25}]),
+C(['miso','Red Miso','ing','u',0,5,'umami','base','jar','#a85b3a','Fermented depth. Umami dishes +25%.',{umamiBoost:.25}]),
+// ---- techniques (21) ----
 C(['flashfry','Flash Fry','tech','c',1,4,'','tech','flame','#ff7b39','Fierce heat, thirty seconds. Heat +1.',{heat:1}]),
 C(['toss','Wok Toss','tech','c',0,3,'','tech','wok','#5aa9a3','Flip it high. Draw 1 card.',{draw:1}]),
 C(['steam','Bamboo Steam','tech','c',1,5,'fresh','tech','steam','#a8c8b8','Gentle clouds. Guests gain 2 Patience.',{patience:2}]),
@@ -59,7 +68,12 @@ C(['ferment','Old Brine','tech','u',1,6,'sour umami','tech','jar','#7a8b5a','Yea
 C(['flambe','Flambe','tech','u',1,9,'','tech','flame','#ff9f1c','Blue fire, big applause. Heat +2, +6 gold if served fierce.',{heat:2,goldFierce:6}]),
 C(['double','Double Wok','tech','r',2,8,'','tech','wok','#e9c46a','Two burners, one legend. Gain 2 Energy.',{energy:2}]),
 C(['rest','Let It Rest','tech','r',0,4,'','tech','clock','#b8a9c9','Patience is a technique. All guests +4 Patience.',{patience:4}]),
-// ---- signature / rare (12) ----
+C(['deglaze','Deglaze','tech','c',0,3,'sour','tech','bottle','#7fb3d5','Lift the browned bits. Draw 1, Heat -1.',{draw:1,heat:-1}]),
+C(['render','Render the Fat','tech','u',1,6,'umami','tech','flame','#c98a4b','Liquid gold. Heat +1, +4 gold if served fierce.',{heat:1,goldFierce:4}]),
+C(['fold','Fold and Pleat','tech','c',0,3,'','tech','bun','#e8dcc0','Eighteen pleats. Draw 1, guests +1 Patience.',{draw:1,patience:1}]),
+C(['wokchar','Wok Char','tech','u',1,8,'spicy','tech','flame','#5d3d22','Kiss of smoke and scorch. Heat +2.',{heat:2}]),
+C(['broth','Clear Broth','tech','u',1,6,'fresh umami','tech','bowl','#a8c8b8','A calm bowl. Guests gain 2 Patience.',{patience:2}]),
+// ---- signature / rare (17) ----
 C(['dan dan','Dan Dan Noodles','sig','u',1,10,'spicy umami','main','noodle','#d93a2b','Chili crisp, sesame, crunch.']),
 C(['mapo','Mapo Tofu','sig','u',1,10,'spicy umami','main','tofu','#e4572e','Numbing fire over silk.']),
 C(['sweetribs','Sweet-Sour Ribs','sig','u',2,13,'sweet sour','main','meat','#c65b4e','Glossy, tangy, sticky fingers.']),
@@ -72,9 +86,14 @@ C(['goldrice','Golden Fried Rice','sig','r',2,14,'umami','main','rice','#f7c948'
 C(['midnight','Midnight Congee','sig','u',1,10,'fresh umami','main','bowl','#e8dcc0','For the last souls awake. Restore 2 Rep.',{rep:2}]),
 C(['dragon','Dragon Beard Candy','sig','u',1,10,'sweet','finish','candy','#ffd9e8','Ten thousand sweet threads. +8 gold on serve.',{gold:8}]),
 C(['lastorder','The Last Order','sig','r',2,16,'spicy sweet sour umami fresh','main','star','#ffcf5c','Every flavour, one plate. Counts as all five tastes.']),
+C(['hainan','Hainanese Chicken Rice','sig','c',1,10,'fresh umami','main','rice','#e8d9a8','Oily rice, poached bird, three sauces.']),
+C(['laksa','Curry Laksa','sig','u',2,13,'spicy sour','main','noodle','#e07b39','Coconut fire over springy noodles.']),
+C(['xiaolongbao','Xiaolongbao','sig','u',1,11,'umami fresh','main','bun','#f6efe0','Soup inside the dumpling. Bite carefully.']),
+C(['jianbing','Jianbing Crepe','sig','c',1,9,'sweet spicy','main','egg','#f4b942','Crisp, saucy, folded at speed.']),
+C(['emperor','Imperial Banquet Pot','sig','r',2,17,'umami sweet','main','pot','#caa46a','A banquet in one vessel. Restore 2 Rep.',{rep:2}]),
 ];
 export const CARD = Object.fromEntries(CARDS.map(c=>[c.id,c]));
-export const STARTER = ['rice','rice','rice','rice','bokchoy','bokchoy','bokchoy','egg','egg','flashfry','flashfry','scallion'];
+export const STARTER = ['rice','rice','rice','pork','bokchoy','bokchoy','bokchoy','egg','egg','flashfry','flashfry','scallion'];
 export const FLAVORS = ['spicy','sweet','sour','umami','fresh'];
 export const FLAVOR_COLOR = {spicy:'#e2483d',sweet:'#ef8fb5',sour:'#9bc53d',umami:'#c98a4b',fresh:'#4fb286'};
 
@@ -93,15 +112,18 @@ G(['poet','Street Poet','Eating metaphors',24,21,'sour fresh','umami',2,13,'#f7d
 G(['nurse','Night Nurse','On a twelve-minute break',27,15,'fresh','spicy',3,17,'#8a5a44','#1c1c22','#a9d6e5','bun',['rush','tip','impatient'],'Twelve minutes. Feed me well.']),
 G(['gamer','Pro Gamer','Between ranked matches',29,16,'spicy umami','fresh',3,19,'#f2c9a0','#274156','#2ec4b6','headphones',['impatient','heckle','tip'],'GG. Now, noodles.']),
 G(['gourmand','Old Gourmand','Has opinions about everything',38,20,'umami','sweet',4,30,'#e0aa7e','#e8e8e8','#7a3b2e','glasses',['picky','hungry','picky'],'Impress me. I dare you.']),
+G(['busker','Street Busker','Pays in songs and tips',25,20,'sweet sour','',2,18,'#c98a5e','#274156','#2ec4b6','headphones',['tip','hungry','tip'],'One song per bowl, chef.']),
+G(['auntie','Durian Auntie','Knows fruit like family',31,18,'sweet','sour',3,21,'#e0aa7e','#3a2b20','#c9b458','bun',['picky','tip','hungry'],'This one is ripe. Trust auntie.']),
 G(['inspector','Michelin Inspector','Elite - hidden dislikes',46,19,'fresh umami','',6,55,'#f0c8a8','#3a3a44','#2b2b3a','camera',['picky','picky','tip'],'...Interesting. Continue.']),
 G(['rival','Rival Stall Owner','Elite - sabotages your wok',48,18,'spicy','sweet',6,50,'#c98a5e','#1c1c22','#b83a48','cap',['heckle','rush','heckle'],'Nice stall. Shame if it rained chili.']),
+G(['queen','Queen of the Lantern Lane','Boss variant - sweet court',52,18,'sweet fresh','spicy',7,80,'#f7d7b5','#6b2d5b','#b83a6e','crown',['picky','tip','rush'],'The lane bows. Then it eats.']),
 G(['king','King of the Night Market','Final room - three courses',58,17,'spicy umami','',8,120,'#e8b98a','#f7c948','#8a1f2d','crown',['picky','hungry','rush'],'Serve me the night itself, chef.']),
 ];
 export const GUEST = Object.fromEntries(GUESTS.map(g=>[g.id,g]));
 export const BOSS_PHASES = [
- {course:'Course I - Appetiser', likes:['fresh','sour'], hates:['sweet'], app:150},
- {course:'Course II - The Main Event', likes:['spicy','umami'], hates:['fresh'], app:195},
- {course:'Course III - Sweet Finale', likes:['sweet','fresh'], hates:['spicy'], app:170},
+ {course:'Course I - Appetiser', likes:['fresh','sour'], hates:['sweet'], app:98},
+ {course:'Course II - The Main Event', likes:['spicy','umami'], hates:['fresh'], app:128},
+ {course:'Course III - Sweet Finale', likes:['sweet','fresh'], hates:['spicy'], app:112},
 ];
 export const RECIPES = [
  {name:'Mala Crayfish', need:['crayfish','chilioil'], bonus:12},
@@ -116,6 +138,10 @@ export const RECIPES = [
  {name:'Truffle Gold Rice', need:['truffle','goldrice'], bonus:16},
  {name:'Lobster Ginger Feast', need:['lobster','ginger'], bonus:15},
  {name:'Mango Sweet Finale', need:['mango','sugar'], bonus:10},
+ {name:'Hainan Ginger Rice', need:['hainan','ginger'], bonus:11},
+ {name:'Laksa Prawn Fire', need:['laksa','shrimp'], bonus:13},
+ {name:'Durian Mango Finale', need:['durian','mango'], bonus:13},
+ {name:'Xiaolongbao Vinegar Kiss', need:['xiaolongbao','vinegar'], bonus:11},
 ];
 const R=(a)=>({id:a[0],name:a[1],icon:a[2],color:a[3],text:a[4],price:a[5]});
 export const RELICS = [
@@ -137,6 +163,12 @@ R(['luckycat','Lucky Cat','cat','#ffd9e8','Shop prices -25%.',120]),
 R(['stools','Comfy Stools','stool','#7fbf5a','Guests +2 Patience, appetite -8%.',115]),
 R(['wokclock','Wok Clock','clock','#b8a9c9','+1 Energy every turn. Guests are hungrier (+10% appetite).',180]),
 R(['goldladle','Golden Ladle','ladle','#f7c948','Upgraded cards feed +3.',130]),
+R(['teapot','Jasmine Teapot','bottle','#a8c8b8','Served guests gain +2 extra Patience.',100]),
+R(['stampcard','Stamp Card','qr','#ef8fb5','Perfect dishes need only 6 overflow.',110]),
+R(['picklecrock','Pickle Crock','jar','#9bc53d','Sour dishes feed +30%.',115]),
+R(['dawncrate','Dawn Greens Crate','bag','#58b368','Fresh dishes feed +30%.',115]),
+R(['tipjar','Brass Tip Jar','crystal','#f4b942','+4 gold every time you serve.',120]),
+R(['chalkmenu','Chalk Menu Board','table','#5aa9a3','Card rewards offer 4 choices.',145]),
 ];
 export const RELIC = Object.fromEntries(RELICS.map(r=>[r.id,r]));
 export const EVENTS = [
@@ -160,4 +192,8 @@ export const EVENTS = [
   choices:[{label:'Sweet specials all night (+35 gold, +2 Rep)',fx:{gold:35,rep:2}},{label:'Close early, watch the lights (heal 6 Rep)',fx:{rep:6}}]},
  {id:'critic',name:'Anonymous Critic',icon:'glasses',text:'Someone at the corner stool is writing between bites. Carefully.',
   choices:[{label:'Cook like it matters (gain a card, +2 Rep)',fx:{card:1,rep:2}},{label:'Ignore the notebook (+25 gold)',fx:{gold:25}}]},
+ {id:'busker2',name:'Busker Serenade',icon:'star',text:'The street busker tunes up beside your stall. A crowd gathers, hungry.',
+  choices:[{label:'Feed the band (-15 gold, +4 Rep)',fx:{gold:-15,rep:4}},{label:'Request the old song (gain a card)',fx:{card:1}}]},
+ {id:'durianrush',name:'Durian Rush',icon:'fruit',text:'A truck of ripe durian parks at the lane end. The whole market inhales.',
+  choices:[{label:'Buy a crate (-35 gold, gain 2 cards)',fx:{gold:-35,card:2}},{label:'Sell iced tea to the queue (+30 gold)',fx:{gold:30}}]},
 ];

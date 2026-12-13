@@ -74,11 +74,25 @@ export function guestArt(g, size = 108, mood = 'calm') {
     none: '',
   }[g.acc] || '';
   const drunk = g.id === 'drunk' ? '<ellipse cx="38" cy="66" rx="9" ry="6" fill="rgba(255,110,90,.65)"/><ellipse cx="82" cy="66" rx="9" ry="6" fill="rgba(255,110,90,.65)"/>' : '';
+  const royal = (g.id === 'king' || g.id === 'queen')
+    ? '<path d="M92 104l14-34" stroke="#c99327" stroke-width="5" stroke-linecap="round"/><circle cx="108" cy="64" r="8" fill="#ffcf5c"/><circle cx="108" cy="64" r="3.4" fill="#d93a2b"/><path d="M30 98c10 8 50 8 60 0l-4 12c-16 6-36 6-52 0z" fill="rgba(255,207,92,.85)"/>'
+    : '';
   return `<svg width="${size}" height="${size * 1.08}" viewBox="0 0 120 130" aria-hidden="true">
+    <ellipse cx="60" cy="126" rx="42" ry="6" fill="rgba(0,0,0,.35)"/>
     <path d="M18 130c2-30 18-42 42-42s40 12 42 42z" fill="${g.shirt}"/>
+    <path d="M18 130c2-30 18-42 42-42v42z" fill="rgba(255,255,255,.10)"/>
     <path d="M48 92h24l-12 16z" fill="rgba(255,255,255,.35)"/>
+    <path d="M60 108v22M44 116h10M66 116h10" stroke="rgba(0,0,0,.28)" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="60" cy="114" r="2.6" fill="rgba(255,255,255,.75)"/><circle cx="60" cy="124" r="2.6" fill="rgba(255,255,255,.75)"/>
+    <rect x="50" y="80" width="20" height="16" rx="6" fill="${g.skin}"/>
+    <circle cx="27" cy="56" r="7" fill="${g.skin}"/><circle cx="93" cy="56" r="7" fill="${g.skin}"/>
+    <circle cx="27" cy="56" r="3" fill="rgba(0,0,0,.14)"/><circle cx="93" cy="56" r="3" fill="rgba(0,0,0,.14)"/>
     <circle cx="60" cy="54" r="34" fill="${g.skin}"/>
+    <ellipse cx="46" cy="40" rx="15" ry="10" fill="rgba(255,255,255,.20)"/>
     <path d="M26 52a34 32 0 0 1 68 0c-8-16-20-22-34-22S34 36 26 52z" fill="${g.hair}"/>
+    <path d="M34 38c8-8 18-11 28-10M40 32c7-5 15-7 24-6" stroke="rgba(255,255,255,.30)" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M38 46q9-5 17-1M65 45q8-4 17 1" stroke="rgba(38,34,46,.75)" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+    <path d="M60 58q3 6-1 9" stroke="rgba(120,70,40,.65)" stroke-width="2.6" fill="none" stroke-linecap="round"/>
     ${face}
-    ${drunk}${acc}</svg>`;
+    ${drunk}${royal}${acc}</svg>`;
 }

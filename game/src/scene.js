@@ -15,6 +15,15 @@ export class Scene {
         life: life * (0.5 + Math.random()), max: life, color, size: size * (0.5 + Math.random()), grav });
     }
   }
+  confetti(x, y, n = 18) {
+    const cols = ['#ffcf5c', '#ff4d6d', '#2ec4b6', '#8fe3a8', '#ffb84d'];
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.7, v = 190 + Math.random() * 220;
+      this.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+        life: 0.9 + Math.random() * 0.5, max: 1.3, color: cols[i % cols.length],
+        size: 5 + Math.random() * 5, grav: 330, confetti: true, rot: Math.random() * 7, vr: (Math.random() - 0.5) * 14 });
+    }
+  }
   steam(x, y, n = 3) {
     for (let i = 0; i < n; i++) this.particles.push({ x: x + (Math.random() - 0.5) * 90, y,
       vx: (Math.random() - 0.5) * 24, vy: -46 - Math.random() * 40, life: 1.6, max: 1.6,
@@ -74,8 +83,8 @@ export class Scene {
   signs(c) {
     // Background signage stays dim and at the edges so UI subjects own the frame.
     const all = [
-      ['TEA', 1210, 240, '#ffb84d', 24], ['MALA', 1164, 404, '#ff4d6d', 24],
-      ['BBQ', 58, 262, '#2ec4b6', 22], ['DUMPLING', 84, 352, '#ffb84d', 19]];
+      ['TEA', 1192, 240, '#ffb84d', 24], ['MALA', 1148, 404, '#ff4d6d', 24],
+      ['BBQ', 80, 262, '#2ec4b6', 22], ['DUMPLING', 104, 352, '#ffb84d', 19]];
     const signs = this.mode === 'battle' ? all.slice(0, 2) : all;
     c.textAlign = 'center';
     for (const [txt, x, y, col, size] of signs) {
@@ -90,6 +99,7 @@ export class Scene {
     }
   }
   lanterns(c) {
+    c.save(); if (this.mode === 'bg') c.globalAlpha = 0.5;
     for (let row = 0; row < 2; row++) {
       const y0 = 34 + row * 58, sag = 42 - row * 8;
       c.strokeStyle = 'rgba(20,16,30,0.8)'; c.lineWidth = 2.5; c.beginPath();
@@ -109,6 +119,7 @@ export class Scene {
         c.strokeStyle = '#f7c948'; c.beginPath(); c.moveTo(x + sway, y + 21); c.lineTo(x + sway, y + 34); c.stroke();
       }
     }
+    c.restore();
   }
 
   arch(c) {
@@ -259,6 +270,17 @@ export class Scene {
       c.fillStyle = bits[i % bits.length];
       c.beginPath(); c.ellipse(bx, by, 7 + (i % 3) * 2.4, 4.2, i, 0, 7); c.fill();
     }
+    // ingredients arcing out of the wok on a toss
+    if (this.toss > 0.08) {
+      const lift2 = Math.sin(Math.min(1, this.toss) * Math.PI);
+      for (let i = 0; i < 16; i++) {
+        const ph = (i * 0.618) % 1, bx = -78 + ph * 156;
+        const by = -44 - lift2 * (46 + (i % 5) * 15) * Math.sin(ph * Math.PI);
+        c.fillStyle = bits[i % bits.length];
+        c.save(); c.translate(bx, by); c.rotate(this.t * 7 + i);
+        c.beginPath(); c.ellipse(0, 0, 8, 4.6, 0, 0, 7); c.fill(); c.restore();
+      }
+    }
     c.strokeStyle = '#37474f'; c.lineWidth = 9; c.lineCap = 'round';
     c.beginPath(); c.moveTo(-116, -30); c.lineTo(-168, -16); c.stroke();
     c.beginPath(); c.moveTo(116, -30); c.lineTo(150, -22); c.stroke();
@@ -309,6 +331,16 @@ export class Scene {
       c.quadraticCurveTo(fx, fy + 64, fx - w, fy + 46); c.fill();
     }
     c.globalAlpha = 1;
+    // embers spiralling up from the flame heart, filling the centre of the frame
+    for (let i = 0; i < 16; i++) {
+      const ph = (this.t * 0.22 + i / 16) % 1;
+      const ex = fx + Math.sin(ph * 9 + i * 2.4) * (18 + ph * 46);
+      const ey = fy + 40 - ph * 190;
+      c.globalAlpha = (1 - ph) * 0.85;
+      c.fillStyle = i % 3 ? '#ffb84d' : '#ffe082';
+      c.beginPath(); c.arc(ex, ey, 3.2 - ph * 1.8, 0, 7); c.fill();
+    }
+    c.globalAlpha = 1;
     c.fillStyle = '#fff3d6'; c.font = '900 19px "Trebuchet MS",sans-serif'; c.textAlign = 'center';
     c.shadowColor = '#ff6d00'; c.shadowBlur = 14;
     c.fillText('WOK HEI', fx, fy + 82);
@@ -321,7 +353,11 @@ export class Scene {
       const a = Math.max(0, p.life / p.max);
       c.globalAlpha = p.puff ? a * 0.4 : a;
       c.fillStyle = p.color;
-      c.beginPath(); c.arc(p.x, p.y, p.puff ? p.size * (1.7 - a * 0.7) : p.size, 0, 7); c.fill();
+      if (p.confetti) {
+        p.rot += (p.vr || 0) * dt;
+        c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+        c.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2); c.restore();
+      } else { c.beginPath(); c.arc(p.x, p.y, p.puff ? p.size * (1.7 - a * 0.7) : p.size, 0, 7); c.fill(); }
     }
     c.globalAlpha = 1;
   }

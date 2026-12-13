@@ -48,6 +48,12 @@ export class AudioEngine {
       case 'win': [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.34, 'triangle', 0.16, null, i * 0.13)); break;
       case 'lose': [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.42, 'triangle', 0.14, null, i * 0.18)); break;
       case 'phase': this.tone(196, 0.5, 'sawtooth', 0.12, 392); this.noise(0.5, 0.12, 800); break;
+      case 'plate': this.tone(2349, 0.28, 'sine', 0.10); this.tone(3136, 0.2, 'sine', 0.05, null, 0.03); this.noise(0.05, 0.05, 5200); break;
+      case 'gulp': this.tone(420, 0.16, 'sine', 0.10, 180); this.tone(560, 0.14, 'sine', 0.08, 240, 0.17); break;
+      case 'chain0': this.tone(587, 0.14, 'triangle', 0.09); break;
+      case 'chain1': [587, 740].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.10, null, i * 0.08)); break;
+      case 'chain2': [587, 740, 880].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.11, null, i * 0.08)); break;
+      case 'chain3': [587, 740, 880, 1175].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.12, null, i * 0.08)); break;
     }
   }
   startMusic() {
